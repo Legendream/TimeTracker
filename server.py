@@ -52,7 +52,8 @@ def init_db():
             "entries": [],
             "settings": [],
             "annualGoals": [],
-            "manualRevenue": []
+            "manualRevenue": [],
+            "tasks": []
         }
         with open(DB_FILE, 'w', encoding='utf-8') as f:
             json.dump(default_data, f, ensure_ascii=False, indent=2)
