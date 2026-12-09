@@ -21,6 +21,7 @@
   .board-header h1 { font-size: 1.6rem; letter-spacing: -0.5px; }
   .board-header p { color: var(--text-secondary); font-size: 0.9rem; }
   .board-filters { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
+  .filter-label { display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-sm); font-size: 0.85rem; color: var(--text-secondary); }
   .board-filters select { width: auto; padding: 5px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); font-size: 0.85rem; }
   .area-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
@@ -112,7 +113,7 @@
       <button class="filter-chip" data-area="work"><span class="area-dot" style="background:var(--area-work)"></span> 接案</button>
       <button class="filter-chip" data-area="personal"><span class="area-dot" style="background:var(--area-personal)"></span> 個人</button>
       <button class="filter-chip" data-area="home"><span class="area-dot" style="background:var(--area-home)"></span> 家裡</button>
-      <select id="filter-project"><option value="">全部專案</option></select>
+      <label class="filter-label">專案 <select id="filter-project"></select></label>
     </div>
 
     <div class="board" id="board"></div>
@@ -166,7 +167,7 @@ Icons.registry['kanban'] = '<rect x="3" y="3" width="18" height="18" rx="2"></re
 
 const COLUMNS = [
   { key: 'someday', name: '有時間再做', def: '還沒決定要不要做的想法', collapsible: true },
-  { key: 'later',   name: '之後',       def: '決定要做，預計下個月以後開始，或還沒決定哪個月' },
+  { key: 'later',   name: '待排程',     def: '決定要做，預計下個月以後開始，或還沒決定哪個月' },
   { key: 'month',   name: '本月',       def: '決定要做，預計本月開始，但不在本週' },
   { key: 'week',    name: '本週',       def: '決定要做，預計本週（週一到週日）開始，還沒動手' },
   { key: 'doing',   name: '進行中',     def: '已經動手，下一步在我，這週會繼續' },
@@ -305,7 +306,7 @@ document.addEventListener('click', e => {
   const card = e.target.closest('.tcard'); if (card) { openPanel(+card.dataset.id); return; }
   const chip = e.target.closest('[data-area]'); if (chip) {
     filterArea = chip.dataset.area;
-    document.querySelectorAll('[data-area]').forEach(c => c.classList.toggle('active', c === chip)); render(); return;
+    document.querySelectorAll('[data-area]').forEach(c => c.classList.toggle('active', c === chip)); fillProjectFilter(); render(); return;
   }
 });
 $('#filter-project').addEventListener('change', e => { filterProject = e.target.value; render(); });
@@ -319,7 +320,7 @@ function quickAdd(btn) {
     if (ev.key === 'Escape') render();
     if (ev.key === 'Enter' && input.value.trim()) {
       const order = Math.max(-1, ...tasks.filter(t => t.column === col).map(t => t.order)) + 1;
-      tasks.push({ id: nextId++, title: input.value.trim(), area: 'personal', projectId: null, column: col, order, note: '', source: 'manual', sourceRef: '', startDate: '', dueDate: '', doneAt: '', createdAt: iso(today), columnChangedAt: new Date().toISOString() });
+      tasks.push({ id: nextId++, title: input.value.trim(), area: filterArea === 'all' ? 'personal' : filterArea, projectId: null, column: col, order, note: '', source: 'manual', sourceRef: '', startDate: '', dueDate: '', doneAt: '', createdAt: iso(today), columnChangedAt: new Date().toISOString() });
       render(); toast('已新增，點卡片補細節');
     }
   });
@@ -332,7 +333,14 @@ $('#f-column').innerHTML = COLUMNS.map(c => `<option value="${c.key}">${c.name}<
 const groups = [...new Set(PROJECTS.map(p => p.client))];
 const projOptions = '<option value="">（不掛專案）</option>' + groups.map(g => `<optgroup label="${g}">${PROJECTS.filter(p => p.client === g).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
 $('#f-project').innerHTML = projOptions;
-$('#filter-project').innerHTML = '<option value="">全部專案</option>' + PROJECTS.map(p => `<option value="${p.id}">${p.shortName}</option>`).join('');
+// 專案篩選只列出目前領域底下的專案；切換領域後，原本選的專案不在清單裡就回到「全部專案」
+function fillProjectFilter() {
+  const list = PROJECTS.filter(p => filterArea === 'all' || areaFromProject(p) === filterArea);
+  if (!list.some(p => String(p.id) === filterProject)) filterProject = '';
+  $('#filter-project').innerHTML = '<option value="">全部專案</option>' + list.map(p => `<option value="${p.id}">${p.shortName}</option>`).join('');
+  $('#filter-project').value = filterProject;
+}
+fillProjectFilter();
 
 let draft = null;
 function openPanel(id) {
