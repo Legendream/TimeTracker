@@ -122,7 +122,7 @@
                     </div>
                     <div style="display: flex; justify-content: center; gap: 1.25rem; margin-top: 0.85rem; font-size: 0.82rem; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 0.4rem;"><span style="display: inline-block; width: 10px; height: 10px; background: #2563eb; border-radius: 2px;"></span> 商業委託</div>
-                        <div style="display: flex; align-items: center; gap: 0.4rem;"><span style="display: inline-block; width: 10px; height: 10px; background: #16a34a; border-radius: 2px;"></span> 公益奉獻</div>
+                        <div style="display: flex; align-items: center; gap: 0.4rem;"><span style="display: inline-block; width: 10px; height: 10px; background: #16a34a; border-radius: 2px;"></span> Side Project</div>
                         <div style="display: flex; align-items: center; gap: 0.4rem;"><span style="display: inline-block; width: 10px; height: 10px; background: #7c3aed; border-radius: 2px;"></span> 自修創作</div>
                     </div>
                 </div>
@@ -139,7 +139,7 @@
                             <select id="dashboard-category-select" style="padding: 4px 10px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-primary); cursor: pointer;">
                                 <option value="ALL">全部類別</option>
                                 <option value="commercial">商業委託</option>
-                                <option value="pro_bono">公益奉獻</option>
+                                <option value="pro_bono">Side Project</option>
                                 <option value="self_study">自修創作</option>
                             </select>
                         </div>
@@ -684,7 +684,7 @@
                                 <button type="button" class="filter-chip" data-pfilter="PENDING"><span class="status-indicator-dot status-pending"></span> 待請款 / 尚欠尾款</button>
                                 <button type="button" class="filter-chip" data-pfilter="ACTIVE"><span class="status-indicator-dot status-active"></span> 執行中</button>
                                 <button type="button" class="filter-chip" data-pfilter="BD"><span class="status-indicator-dot status-bidding"></span> 提案/開拓中</button>
-                                <button type="button" class="filter-chip" data-pfilter="PRO_BONO_STUDY"><span class="status-indicator-dot status-paid"></span> 公益與進修</button>
+                                <button type="button" class="filter-chip" data-pfilter="PRO_BONO_STUDY"><span class="status-indicator-dot status-paid"></span> Side Project 與進修</button>
                                 <button type="button" class="filter-chip" data-pfilter="CLOSED"><span class="status-indicator-dot status-closed"></span> 歷史結案</button>
                             </div>
                         </div>
@@ -881,10 +881,10 @@
                 </div>
                 <div class="grid-2" style="gap: 0.75rem;">
                     <div class="form-group">
-                        <label for="proj-category">專案類別 (目標本質)</label>
+                        <label for="proj-category">專案類別</label>
                         <select id="proj-category" required>
                             <option value="commercial" selected>商業委託</option>
-                            <option value="pro_bono">公益奉獻</option>
+                            <option value="pro_bono">Side Project</option>
                             <option value="self_study">自修創作</option>
                         </select>
                     </div>

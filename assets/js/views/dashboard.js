@@ -1190,7 +1190,7 @@ app.views['dashboard'] = {
                         <div style="width: 80%; display: flex; flex-direction: column; justify-content: flex-end; height: calc(100% - 24px); position: absolute; bottom: 24px;">
                             ${m.total > 0 ? `<div style="text-align: center; font-size: 0.72rem; color: var(--text-secondary); margin-bottom: 2px;">${m.total.toFixed(1)}</div>` : ''}
                             ${m.self_study > 0 ? `<div style="width: 100%; height: ${studyPct}%; background: #7c3aed; transition: height 0.3s;" title="進修與創作: ${m.self_study.toFixed(1)}h"></div>` : ''}
-                            ${m.pro_bono > 0 ? `<div style="width: 100%; height: ${bonoPct}%; background: #16a34a; transition: height 0.3s;" title="公益: ${m.pro_bono.toFixed(1)}h"></div>` : ''}
+                            ${m.pro_bono > 0 ? `<div style="width: 100%; height: ${bonoPct}%; background: #16a34a; transition: height 0.3s;" title="Side Project: ${m.pro_bono.toFixed(1)}h"></div>` : ''}
                             ${m.bd > 0 ? `<div style="width: 100%; height: ${bdPct}%; background: #d97706; transition: height 0.3s;" title="案源開拓: ${m.bd.toFixed(1)}h"></div>` : ''}
                             ${m.commercial > 0 ? `<div style="width: 100%; height: ${commPct}%; background: #2563eb; transition: height 0.3s;" title="合作委託: ${m.commercial.toFixed(1)}h"></div>` : ''}
                         </div>
