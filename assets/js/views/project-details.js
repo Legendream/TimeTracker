@@ -514,7 +514,7 @@ app.views['project-details'] = {
                         <!-- Quick Category Selector -->
                         <select id="details-quick-category" style="padding: 4px 10px; font-size: 0.8rem; border-radius: 14px; background: ${catInfo.color}; color: white; border: none; font-weight: 600; cursor: pointer;" title="快速切換專案類別">
                             <option value="commercial" ${project.category === 'commercial' ? 'selected' : ''}>商業委託</option>
-                            <option value="pro_bono" ${project.category === 'pro_bono' ? 'selected' : ''}>公益奉獻</option>
+                            <option value="pro_bono" ${project.category === 'pro_bono' ? 'selected' : ''}>Side Project</option>
                             <option value="self_study" ${project.category === 'self_study' ? 'selected' : ''}>自修創作</option>
                         </select>
 

@@ -798,7 +798,7 @@ app.views['annual-goals'] = {
                 priorityRank = 5;
             } else if (category === 'pro_bono' || category === 'self_study') {
                 actionStatus = 'PRO_BONO_STUDY';
-                statusBadge = category === 'pro_bono' ? '<span class="status-indicator-dot status-paid"></span>公益專案' : '<span class="status-indicator-dot status-bidding"></span>進修與創作';
+                statusBadge = category === 'pro_bono' ? '<span class="status-indicator-dot status-paid"></span>Side Project' : '<span class="status-indicator-dot status-bidding"></span>進修與創作';
                 statusClass = 'pro-bono-badge';
                 priorityRank = 4;
             } else if (category === 'bd') {

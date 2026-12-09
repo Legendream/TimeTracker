@@ -33,7 +33,7 @@ const Utils = {
 
     CATEGORIES: {
         commercial: { key: 'commercial', label: '商業委託', icon: '💼', color: '#2563eb' },
-        pro_bono: { key: 'pro_bono', label: '公益奉獻', icon: '🌱', color: '#16a34a' },
+        pro_bono: { key: 'pro_bono', label: 'Side Project', icon: '🌱', color: '#16a34a' },
         self_study: { key: 'self_study', label: '自修創作', icon: '💡', color: '#7c3aed' }
     },
 
@@ -376,7 +376,7 @@ const Utils = {
             html += `<optgroup label="══【 商業委託專案 】(${unassignedCommercial.length} 個專案) ══">${unassignedCommercial.map(p => makeOption(p, false)).join('')}</optgroup>`;
         }
         if (nonProfitAndSelf.length > 0) {
-            html += `<optgroup label="══【 公益奉獻 / 探索 / 自修創作 】(${nonProfitAndSelf.length} 個專案) ══">${nonProfitAndSelf.map(p => makeOption(p, true)).join('')}</optgroup>`;
+            html += `<optgroup label="══【 Side Project / 探索 / 自修創作 】(${nonProfitAndSelf.length} 個專案) ══">${nonProfitAndSelf.map(p => makeOption(p, true)).join('')}</optgroup>`;
         }
         if (closedProjects.length > 0) {
             html += `<optgroup label="══【 已結案歷史專案 】(${closedProjects.length} 個專案) ══">${closedProjects.map(p => makeOption(p, true)).join('')}</optgroup>`;
