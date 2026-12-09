@@ -18,8 +18,7 @@
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="brand">
-                <h2 style="color: var(--text-primary); letter-spacing: -1px; font-weight: 800; font-size: 1.5rem;">
-                    專案工時追蹤</h2>
+                <h2 class="brand-title">專案工時追蹤</h2>
             </div>
 
             <ul class="nav-menu">
@@ -60,10 +59,11 @@
 
             <!-- Tasks Board View（任務看板，第 1 期） -->
             <section id="tasks-view" class="view-section">
-                <div class="board-header">
+                <div class="page-hero">
                     <div>
-                        <h1>任務看板</h1>
-                        <p>拖曳卡片排程；截止日逾期標紅、3 天內標黃</p>
+                        <h1>今天要推進哪幾張卡？</h1>
+                        <div class="hero-date" id="tasks-hero-date"></div>
+                        <div class="hero-chips" id="tasks-hero-chips"></div>
                     </div>
                     <button type="button" class="btn btn-primary" id="btn-new-task"><i data-icon="plus" data-size="16"></i> 新增任務</button>
                 </div>
@@ -111,7 +111,7 @@
                     <div class="pipeline-tabs" id="dashboard-pipeline-tabs" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <!-- Injected by JS -->
                     </div>
-                    <div id="dashboard-total-hours-capsule" style="font-size: 0.85rem; font-weight: 600; color: var(--accent-primary); background: rgba(0, 102, 204, 0.08); border: 1px solid rgba(0, 102, 204, 0.2); padding: 6px 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <div id="dashboard-total-hours-capsule" style="font-size: 0.85rem; font-weight: 600; color: var(--accent-primary); background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.2); padding: 6px 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 0.4rem;">
                         <i data-icon="clock" data-size="15"></i> 累積總工時 <span id="dashboard-total-hours-val">0.0 h</span>
                     </div>
                 </div>
@@ -453,7 +453,7 @@
                 <!-- KPI Overview Cards -->
                 <div class="grid-4" style="margin-bottom: 1.5rem;">
                     <div class="kpi-card">
-                        <div class="kpi-icon" style="background: rgba(0, 102, 204, 0.1); color: var(--accent-primary); display: flex; align-items: center; justify-content: center;">
+                        <div class="kpi-icon" style="background: rgba(var(--accent-rgb), 0.1); color: var(--accent-primary); display: flex; align-items: center; justify-content: center;">
                             <i data-icon="target" data-size="22"></i>
                         </div>
                         <div class="kpi-content">
@@ -528,7 +528,7 @@
                             </div>
 
                             <!-- 🌟 Capacity & Proposal Strategy Insights -->
-                            <div id="capacity-strategy-box" style="margin-top: 1rem; padding: 0.85rem 1rem; background: rgba(0, 102, 204, 0.05); border-radius: var(--radius-sm); border: 1px solid rgba(0, 102, 204, 0.15); font-size: 0.85rem; text-align: left;">
+                            <div id="capacity-strategy-box" style="margin-top: 1rem; padding: 0.85rem 1rem; background: rgba(var(--accent-rgb), 0.05); border-radius: var(--radius-sm); border: 1px solid rgba(var(--accent-rgb), 0.15); font-size: 0.85rem; text-align: left;">
                                 <div style="font-weight: 700; color: var(--accent-primary); margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
                                     <i data-icon="sparkles" data-size="14"></i> 年度產能與接案策略換算
                                 </div>
@@ -620,7 +620,7 @@
 
                         <!-- Client Monthly Salary Auto-Split Form (Hidden by default) -->
                         <form id="salary-split-form" style="display: none;">
-                            <div style="background: rgba(0, 102, 204, 0.05); border: 1px solid rgba(0, 102, 204, 0.15); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-primary);">
+                            <div style="background: rgba(var(--accent-rgb), 0.05); border: 1px solid rgba(var(--accent-rgb), 0.15); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-primary);">
                                 <strong>自動拆帳機制</strong>：輸入客戶與結算月份後，系統會自動搜尋該客戶所有<strong>「計時專案」</strong>在該月份的實際工時比例，將整筆月薪一秒自動拆算分攤至各專案！
                             </div>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
@@ -1108,7 +1108,7 @@
                 <h3 id="project-subitems-modal-title" style="margin-bottom: 0; font-size: 1.2rem;">🏷️ 設定專案專屬子項目</h3>
                 <button type="button" class="btn-modal-close" onclick="document.getElementById('project-subitems-modal').classList.remove('active')" title="關閉視窗">✕</button>
             </div>
-            <div style="background: rgba(0, 102, 204, 0.06); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 1rem; font-size: 0.82rem; color: var(--accent-primary); border: 1px solid rgba(0, 102, 204, 0.15); line-height: 1.5;">
+            <div style="background: rgba(var(--accent-rgb), 0.06); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 1rem; font-size: 0.82rem; color: var(--accent-primary); border: 1px solid rgba(var(--accent-rgb), 0.15); line-height: 1.5;">
                 📌 <strong>說明</strong>：此處設定僅適用於此專案的<strong>「原始自訂子項目」</strong>與<strong>「補登快捷按鈕」</strong>，各專案完全獨立。
             </div>
             <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">

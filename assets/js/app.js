@@ -158,7 +158,7 @@ const app = {
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.5rem;">
                             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                                 <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">📅 ${e.date}</span>
-                                <span style="background: rgba(0, 102, 204, 0.08); color: var(--accent-primary); font-weight: 700; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem;">⏱️ ${e.hours} h</span>
+                                <span style="background: rgba(var(--accent-rgb), 0.08); color: var(--accent-primary); font-weight: 700; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem;">⏱️ ${e.hours} h</span>
                                 ${isUniversal && pName ? `<span style="background: var(--bg-tertiary); color: var(--text-secondary); font-size: 0.78rem; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-color);">💼 ${pName}</span>` : ''}
                                 ${e.subItem ? `<span style="background: rgba(124, 58, 237, 0.08); color: #7c3aed; font-size: 0.78rem; padding: 2px 6px; border-radius: 4px; font-weight: 600;">🏷️ ${e.subItem}</span>` : ''}
                             </div>

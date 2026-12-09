@@ -1,53 +1,63 @@
+/* 設計變數：值的來源與用途見 docs/設計規範.md（v2）。
+   新增顏色先加在這裡；HTML 與 JS 裡不寫色碼。 */
 :root {
-    /* Color Palette - Fresh Blue Theme */
-    --bg-primary: #f0f4f8;        /* Very subtle cool blue-gray */
-    --bg-secondary: #e1e8f0;      /* Sidebar: Soft blue-gray */
-    --bg-tertiary: #ffffff;       /* Cards: Pure White */
-    --bg-card: #ffffff;           /* Pure White Solid Background for Cards/Modals */
-    --border-color: #e2e8f0;      /* Slate 200 Border */
-    
-    --text-primary: #1e293b;      /* Slate 800 - Deep Blue-Black */
-    --text-secondary: #475569;    /* Slate 600 - Cool Gray */
-    --text-muted: #94a3b8;        /* Slate 400 */
+    /* 底色與文字（§2.1） */
+    --bg-primary: #f3f1ec;        /* 主畫面：暖米白 */
+    --bg-secondary: #ffffff;      /* 舊名稱保留：原本給卡片用，現在等同白底 */
+    --bg-tertiary: #ffffff;
+    --bg-card: #ffffff;           /* 卡片、面板、問候列 */
+    --bg-input: #faf9f6;          /* 輸入框 */
+    --bg-chip: #f5f3ee;           /* 白底上的中性膠囊 */
+    --border-color: #ebe7df;
 
-    --accent-primary: #0066cc;
-    /* Professional Blue */
-    --accent-secondary: #4d94ff;
-    /* Lighter Blue */
-    --accent-tertiary: #ff6b6b;
-    /* Soft Red/Coral */
+    --text-primary: #2f3a4a;
+    --text-secondary: #5f6673;
+    --text-muted: #a3a9b3;        /* 只用在佔位字、停用狀態 */
+
+    /* 主色與側欄（§2.2；白字對比 4.97 / 4.64） */
+    --accent-primary: #3f72ad;
+    --accent-rgb: 63, 114, 173;   /* 給 rgba(var(--accent-rgb), 透明度) 用 */
+    --accent-secondary: #8db3e2;
+    --accent-secondary-rgb: 141, 179, 226;
+    --accent-tertiary: #ff6b6b;   /* 舊名稱保留，目前沒有使用 */
+    --sidebar-bg: #4677b0;
 
     --success: #10b981;
-    /* Emerald Green */
     --warning: #f59e0b;
-    /* Amber */
     --danger: #ef4444;
 
-    /* 任務領域色（與專案類別同色系） */
-    --area-work: #2563eb;
-    --area-personal: #16a34a;
-    --area-home: #d97706;
-    /* Red */
+    /* 粉彩色票（§2.3）：色點 / 淡底 / 深字 */
+    --p-blue: #6f9fd8;   --p-blue-bg: #e6eff9;   --p-blue-fg: #355f94;
+    --p-green: #6cbf8f;  --p-green-bg: #e4f4ea;  --p-green-fg: #2f7a50;
+    --p-yellow: #e9c14f; --p-yellow-bg: #fbf3d9; --p-yellow-fg: #8a6a12;
+    --p-orange: #f0a35e; --p-orange-bg: #fdecdc; --p-orange-fg: #9a5418;
+    --p-pink: #ec8fa6;   --p-pink-bg: #fce7ec;   --p-pink-fg: #a33b57;
+    --p-purple: #a98fd8; --p-purple-bg: #efe9fa; --p-purple-fg: #5d3f9a;
 
-    /* Spacing */
+    /* 任務領域色 */
+    --area-work: var(--p-blue);
+    --area-personal: var(--p-green);
+    --area-home: var(--p-orange);
+
+    /* 間距 */
     --space-xs: 4px;
     --space-sm: 8px;
     --space-md: 16px;
     --space-lg: 24px;
     --space-xl: 40px;
 
-    /* Radius */
-    --radius-sm: 6px;
-    --radius-md: 10px;
-    --radius-lg: 16px;
+    /* 圓角（§4） */
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
     --radius-full: 9999px;
 
-    /* Shadows - softer for light mode */
-    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-    --shadow-glow: 0 0 15px rgba(0, 102, 204, 0.15);
+    /* 陰影（§4） */
+    --shadow-sm: 0 1px 2px rgba(47, 58, 74, 0.04), 0 2px 8px rgba(47, 58, 74, 0.04);
+    --shadow-md: 0 4px 16px rgba(47, 58, 74, 0.08);
+    --shadow-glow: 0 0 15px rgba(var(--accent-rgb), 0.15);
 
-    /* Transitions */
+    /* 動畫 */
     --transition-fast: 0.2s ease;
     --transition-normal: 0.3s ease;
 }

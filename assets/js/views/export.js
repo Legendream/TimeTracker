@@ -288,7 +288,7 @@ app.views['export'] = {
             // Render Output
             container.innerHTML = `
                 <!-- Summary Header -->
-                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(0, 102, 204, 0.05); border: 1px solid rgba(0, 102, 204, 0.15); border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(var(--accent-rgb), 0.05); border: 1px solid rgba(var(--accent-rgb), 0.15); border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
                     <div>
                         <div style="font-size: 0.85rem; color: var(--text-secondary);">合作單位：<strong>${Utils.escapeHtml(client)}</strong> ｜ 結算月份：<strong>${month}</strong></div>
                         <div style="font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin-top: 2px;">
@@ -317,7 +317,7 @@ app.views['export'] = {
                                 <div style="display: flex; align-items: baseline; gap: 10px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.88rem; line-height: 1.5;">
                                     <span style="font-weight: 700; color: var(--accent-primary); width: 85px; flex-shrink: 0; font-family: monospace;">${e.date}</span>
                                     <span style="font-weight: 600; width: 50px; flex-shrink: 0; color: var(--text-primary); text-align: right;">${Number(e.hours).toFixed(1)} h</span>
-                                    <span style="background: rgba(0, 102, 204, 0.08); color: var(--accent-primary); padding: 1px 7px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; flex-shrink: 0;">${Utils.escapeHtml(pName)}</span>
+                                    <span style="background: rgba(var(--accent-rgb), 0.08); color: var(--accent-primary); padding: 1px 7px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; flex-shrink: 0;">${Utils.escapeHtml(pName)}</span>
                                     <span style="color: var(--text-primary); flex: 1; word-break: break-word;">${Utils.escapeHtml(e.description || '日常工時執行')}</span>
                                 </div>
                             `;

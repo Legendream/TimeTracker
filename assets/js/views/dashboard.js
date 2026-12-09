@@ -410,7 +410,7 @@ app.views['dashboard'] = {
                     </table>
                 </div>
 
-                <div style="margin-top: 1rem; padding: 12px 16px; background: rgba(0, 102, 204, 0.05); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--text-primary); border: 1px solid rgba(0, 102, 204, 0.15); line-height: 1.6;">
+                <div style="margin-top: 1rem; padding: 12px 16px; background: rgba(var(--accent-rgb), 0.05); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--text-primary); border: 1px solid rgba(var(--accent-rgb), 0.15); line-height: 1.6;">
                     <strong>💡 全站提案估時經驗法則 (Estimation Benchmarks)</strong>：<br>
                     • <strong>🎤 專家訪談</strong>：平均每場深度訪談（含訪綱準備、訪談與筆記）約需 <strong>2.5 ~ 3.5 小時</strong>。<br>
                     • <strong>🎯 工作坊 / 培訓活動</strong>：平均每場交付約需 <strong>10 ~ 15 小時</strong>（含前置籌備 5h、現場主持 3h、成果整理 4h）。<br>
@@ -1134,7 +1134,7 @@ app.views['dashboard'] = {
                          <span style="background: ${item.catInfo.color}; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600;">${item.catInfo.label}</span>
                          <span style="background: ${item.statusInfo.bg}; color: ${item.statusInfo.color}; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 700;"><span class="status-indicator-dot" style="background-color: ${item.statusInfo.color};"></span>${item.statusInfo.label}</span>
                          <span style="background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.2); padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600;">${item.isHourly ? `計時 ($${item.hourlyRate}/h)` : '固定金額'}</span>
-                         ${(p.types || []).map(t => `<span style="background: rgba(0, 102, 204, 0.08); color: var(--accent-primary); padding: 2px 6px; border-radius: 8px; font-size: 0.72rem;">${t}</span>`).join('')}
+                         ${(p.types || []).map(t => `<span style="background: rgba(var(--accent-rgb), 0.08); color: var(--accent-primary); padding: 2px 6px; border-radius: 8px; font-size: 0.72rem;">${t}</span>`).join('')}
                      </div>
                  </div>
              `};
