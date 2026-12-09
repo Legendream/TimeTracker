@@ -145,15 +145,35 @@ app.views['tasks'] = {
         return `<div class="tcard ${t.column === 'done' ? 'done' : ''} ${selected ? 'selected' : ''}" draggable="true" data-id="${t.id}">
             ${TaskRules.isStale(t) ? '<span class="badge-stale" title="上週就排進本週，還沒動">上週</span>' : ''}
             <div class="t-title">${Utils.escapeHtml(t.title)}</div>
-            <div class="t-meta"><span class="area-dot" style="background:${area.color}"></span>${p ? Utils.escapeHtml(p.shortName || p.name) : area.name}</div>
+            <div class="t-meta" data-area="${t.area in TaskRules.AREAS ? t.area : 'personal'}"><span class="area-dot" style="background:${area.color}"></span>${p ? Utils.escapeHtml(p.shortName || p.name) : area.name}</div>
             ${due || icons ? `<div class="t-foot"><span>${due}</span><span class="t-icons">${icons}</span></div>` : ''}
         </div>`;
+    },
+
+    // 問候列：日期與摘要膠囊，跟著目前的篩選計算
+    renderHero: () => {
+        const v = app.views['tasks'];
+        const dateEl = document.getElementById('tasks-hero-date');
+        const chipsEl = document.getElementById('tasks-hero-chips');
+        if (!dateEl || !chipsEl) return;
+        const d = TaskRules.today();
+        dateEl.textContent = `${TaskRules.isoDate(d).replace(/-/g, '.')}  ${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()]}`;
+        const open = v.tasks.filter(t => t.column !== 'done' && v.visible(t));
+        const due = (t) => t.dueDate ? TaskRules.daysUntil(t.dueDate) : null;
+        const overdue = open.filter(t => due(t) !== null && due(t) < 0).length;
+        const soon = open.filter(t => due(t) !== null && due(t) >= 0 && due(t) <= 3).length;
+        const active = open.filter(t => t.column === 'week' || t.column === 'doing').length;
+        chipsEl.innerHTML =
+            `<span class="hero-chip"><span class="area-dot dot-pink"></span>逾期 ${overdue} 張</span>` +
+            `<span class="hero-chip"><span class="area-dot dot-yellow"></span>3 天內到期 ${soon} 張</span>` +
+            `<span class="hero-chip"><span class="area-dot dot-blue"></span>本週與進行中 ${active} 張</span>`;
     },
 
     render: () => {
         const v = app.views['tasks'];
         const board = document.getElementById('task-board');
         if (!board) return;
+        v.renderHero();
         board.innerHTML = TaskRules.COLUMNS.map(c => {
             const all = v.tasks.filter(t => t.column === c.key && v.visible(t)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
             const shown = (c.key === 'done' && !v.showOlderDone) ? all.filter(TaskRules.isRecentDone) : all;

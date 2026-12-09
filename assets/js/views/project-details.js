@@ -1460,7 +1460,7 @@ app.views['project-details'] = {
                             <div>
                                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                                     <span style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">${Utils.escapeHtml(r.date)}</span>
-                                    <span style="font-size: 0.75rem; background: rgba(0, 102, 204, 0.1); color: var(--accent-primary); padding: 1px 6px; border-radius: 4px; font-weight: 600;">${Utils.escapeHtml(r.item || '款項')}</span>
+                                    <span style="font-size: 0.75rem; background: rgba(var(--accent-rgb), 0.1); color: var(--accent-primary); padding: 1px 6px; border-radius: 4px; font-weight: 600;">${Utils.escapeHtml(r.item || '款項')}</span>
                                 </div>
                                 ${r.note ? `<div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;">${Utils.escapeHtml(r.note)}</div>` : ''}
                             </div>
