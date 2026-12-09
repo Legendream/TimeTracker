@@ -66,7 +66,12 @@ def main():
     data_path = os.path.abspath(os.path.expanduser(args.data))
 
     projects = {p["id"]: p for p in api(args.port, "GET", "projects")}
-    existing_refs = {t.get("sourceRef") for t in api(args.port, "GET", "tasks") if t.get("sourceRef")}
+    existing_tasks = api(args.port, "GET", "tasks")
+    existing_refs = {t.get("sourceRef") for t in existing_tasks if t.get("sourceRef")}
+    # 匯入的卡排在各欄既有卡片之後，避免 order 撞號
+    order_base = {}
+    for t in existing_tasks:
+        order_base[t.get("column")] = max(order_base.get(t.get("column"), -1), t.get("order", 0))
 
     # 先檢查匯入檔本身，有錯就整個不寫
     problems = []
@@ -121,6 +126,7 @@ def main():
         task.setdefault("startDate", "")
         task.setdefault("doneAt", "")
         task["columnChangedAt"] = now
+        task["order"] = order_base.get(task["column"], -1) + 1 + task.get("order", 0)
         api(args.port, "POST", "tasks", task)
     print("寫入完成。")
 

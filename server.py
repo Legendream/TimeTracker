@@ -34,8 +34,8 @@ def backup_db(reason="startup"):
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     dest = os.path.join(BACKUP_DIR, f"{base}_{reason}_{stamp}.json")
     shutil.copy2(DB_FILE, dest)
-    # 只清理同一個資料檔、自動產生的舊備份，其他檔案不動
-    prefix = f"{base}_"
+    # 只清理同一個資料檔、同一種原因的舊備份（例如啟動備份），匯入前備份等其他檔案不動
+    prefix = f"{base}_{reason}_"
     olds = sorted(
         (n for n in os.listdir(BACKUP_DIR) if n.startswith(prefix) and n.endswith(".json")),
         key=lambda n: os.path.getmtime(os.path.join(BACKUP_DIR, n)),
