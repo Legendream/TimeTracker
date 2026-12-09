@@ -52,9 +52,9 @@ const TaskRules = {
     },
 
     newTask: (fields) => ({
-        title: '', area: 'personal', projectId: null, stage: '', column: 'later', order: 0,
+        title: '', area: 'work', projectId: null, stage: '', column: 'later', order: 0,
         columnChangedAt: new Date().toISOString(), startDate: '', dueDate: '', note: '',
-        source: 'manual', sourceRef: '', createdAt: new Date().toISOString(), doneAt: '',
+        source: 'manual', sourceRef: '', createdAt: new Date().toISOString(), doneAt: '', links: [],
         ...fields
     })
 };
@@ -68,6 +68,7 @@ app.views['tasks'] = {
     filterProject: '',
     draft: null,        // 面板正在看的任務（新增時是尚未存檔的物件）
     isNew: false,
+    copyFrom: null,     // 複製模式：原卡標題，只用來顯示
     dragId: null,
     bound: false,
 
@@ -91,6 +92,12 @@ app.views['tasks'] = {
             if (fresh) { v.draft = fresh; v.fillPanel(); } else { v.closePanel(); }
         }
     },
+
+    // 新卡的領域：看板篩選成某個領域時跟著篩選，否則預設接案
+    defaultArea: () => { const a = app.views['tasks'].filterArea; return a === 'all' ? 'work' : a; },
+
+    // 注音、拼音選字時按的 Enter 不算數
+    isImeEnter: (ev) => ev.isComposing || ev.keyCode === 229,
 
     proj: (id) => app.views['tasks'].projects.find(p => Number(p.id) === Number(id)),
     el: (sel) => document.querySelector(`#tasks-view ${sel}`),
@@ -139,7 +146,9 @@ app.views['tasks'] = {
             const txt = `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
             due = `<span class="t-due ${cls}">${Icons.render('calendar', { size: 13 })} ${txt}${label ? ' · ' + label : ''}</span>`;
         }
+        const nLinks = v.linksOf(t).filter(id => v.tasks.some(x => x.id === id)).length;
         const icons = (t.note ? `<span title="有備註">${Icons.render('file-text', { size: 13 })}</span>` : '') +
+            (nLinks ? `<span title="${nLinks} 張相關卡片">${Icons.render('link', { size: 13 })}${nLinks}</span>` : '') +
             (['claude', 'antigravity'].includes(t.source) ? `<span title="AI 建議的任務">${Icons.render('sparkles', { size: 13 })}</span>` : '');
         const selected = v.draft && !v.isNew && v.draft.id === t.id;
         return `<div class="tcard ${t.column === 'done' ? 'done' : ''} ${selected ? 'selected' : ''}" draggable="true" data-id="${t.id}">
@@ -236,12 +245,13 @@ app.views['tasks'] = {
         input.focus();
         let busy = false;
         input.addEventListener('keydown', async (ev) => {
+            if (v.isImeEnter(ev)) return;
             if (ev.key === 'Escape') { ev.stopPropagation(); v.render(); }
             if (ev.key === 'Enter' && input.value.trim() && !busy) {
                 busy = true;
                 const t = TaskRules.newTask({
                     title: input.value.trim(),
-                    area: v.filterArea === 'all' ? 'personal' : v.filterArea,
+                    area: v.defaultArea(),
                     column: col,
                     order: v.nextOrder(col)
                 });
@@ -257,10 +267,19 @@ app.views['tasks'] = {
     },
 
     // ---- 側邊面板 ----
-    openPanel: (id) => {
+    // copyOf：複製模式，以這張卡為底開一張還沒存檔的新卡
+    openPanel: (id, copyOf = null) => {
         const v = app.views['tasks'];
         v.isNew = id == null;
-        v.draft = v.isNew ? TaskRules.newTask({}) : v.tasks.find(t => t.id === id);
+        v.copyFrom = copyOf ? copyOf.title : null;
+        if (copyOf) {
+            v.draft = TaskRules.newTask({
+                title: copyOf.title, note: copyOf.note || '', projectId: copyOf.projectId ?? null,
+                area: copyOf.area, column: copyOf.column === 'done' ? 'week' : copyOf.column
+            });
+        } else {
+            v.draft = v.isNew ? TaskRules.newTask({ area: v.defaultArea() }) : v.tasks.find(t => t.id === id);
+        }
         if (!v.draft) return;
         v.render();
         v.fillPanel();
@@ -271,11 +290,94 @@ app.views['tasks'] = {
 
     closePanel: () => {
         const v = app.views['tasks'];
+        // 焦點留在面板裡的話，下次開新卡時 fillPanel 會以為「正在打字」而不清空標題
+        if (document.getElementById('task-panel').contains(document.activeElement)) document.activeElement.blur();
         document.getElementById('task-panel').classList.remove('open');
         document.getElementById('task-panel-backdrop').classList.remove('open');
         v.draft = null;
         v.isNew = false;
+        v.copyFrom = null;
+        v.closeLinkSearch();
         v.render();
+    },
+
+    // 新卡存檔：面板的「儲存」與標題欄 Enter 共用
+    saveNew: async () => {
+        const v = app.views['tasks'];
+        const $ = (id) => document.getElementById(id);
+        const t = v.draft;
+        if (!t || !v.isNew || v._saving) return;
+        t.title = $('tf-title').value.trim();
+        if (!t.title) { v.toast('標題必填'); $('tf-title').focus(); return; }
+        t.note = $('tf-note').value;
+        t.startDate = $('tf-start').value;
+        t.dueDate = $('tf-due').value;
+        t.order = v.nextOrder(t.column);
+        t.createdAt = new Date().toISOString();
+        t.columnChangedAt = t.createdAt;
+        v._saving = true;
+        try {
+            const saved = await db.add('tasks', t);
+            v.tasks.push(saved);
+            v.toast(`已新增到「${TaskRules.columnName(saved.column)}」`);
+            v.closePanel();
+        } catch (err) { v.toast('新增失敗'); }
+        v._saving = false;
+    },
+
+    // ---- 卡片連結：雙向，兩張卡的 links 都要改 ----
+    linksOf: (t) => Array.isArray(t.links) ? t.links : [],
+
+    setLink: async (otherId, on) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        const o = v.tasks.find(x => x.id === otherId);
+        if (!t || v.isNew || !o || o.id === t.id) return;
+        for (const [a, b] of [[t, o], [o, t]]) {
+            const rest = v.linksOf(a).filter(x => x !== b.id);
+            a.links = on ? [...rest, b.id] : rest;
+        }
+        v.render(); v.fillPanel();
+        try {
+            await v.save(t); await v.save(o);
+            v.toast(on ? `已連結「${o.title}」` : '已取消連結');
+        } catch (e) { v.toast('存檔失敗，請重新整理'); }
+    },
+
+    renderLinks: () => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        const box = document.getElementById('tf-links');
+        if (!t || !box) return;
+        const linked = v.linksOf(t).map(id => v.tasks.find(x => x.id === id)).filter(Boolean);
+        box.innerHTML = linked.length ? linked.map(o => `<div class="link-item ${o.column === 'done' ? 'done' : ''}" data-link-open="${o.id}" title="開啟這張卡">
+                ${Icons.render('link', { size: 13 })}<span class="link-title">${Utils.escapeHtml(o.title)}</span>
+                <span class="link-col">${TaskRules.columnName(o.column)}</span>
+                <button type="button" class="link-del" data-link-del="${o.id}" title="取消連結">✕</button>
+            </div>`).join('') : '<div class="link-empty">還沒有相關卡片</div>';
+    },
+
+    searchLinks: (kw) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        const out = document.getElementById('tf-link-results');
+        if (!t || !out) return;
+        const k = kw.trim().toLowerCase();
+        if (!k) { out.innerHTML = ''; return; }
+        const linked = new Set(v.linksOf(t));
+        const hits = v.tasks.filter(x => x.id !== t.id && !linked.has(x.id) && x.title.toLowerCase().includes(k)).slice(0, 8);
+        out.innerHTML = hits.length ? hits.map(x => `<button type="button" class="link-hit" data-link-add="${x.id}">
+                <span class="link-title">${Utils.escapeHtml(x.title)}</span><span class="link-col">${TaskRules.columnName(x.column)}</span></button>`).join('')
+            : '<div class="link-empty">找不到符合的卡片</div>';
+    },
+
+    closeLinkSearch: () => {
+        const box = document.getElementById('tf-link-search-box');
+        if (!box) return;
+        box.hidden = true;
+        document.getElementById('tf-link-search').value = '';
+        document.getElementById('tf-link-results').innerHTML = '';
+        document.getElementById('tf-link-add').hidden = false;
     },
 
     // 專案下拉沿用計時頁：只列未結案專案，加上這張卡目前掛的；已結案的標「[已結案/封存]」
@@ -295,7 +397,7 @@ app.views['tasks'] = {
         if (!t) return;
         const $ = (id) => document.getElementById(id);
         $('tf-project').innerHTML = v.projectOptions(t.projectId);
-        $('task-panel-mode').textContent = v.isNew ? '新增任務' : TaskRules.columnName(t.column);
+        $('task-panel-mode').textContent = v.copyFrom ? '複製成新卡' : v.isNew ? '新增任務' : TaskRules.columnName(t.column);
         // 正在打字的欄位不覆蓋
         const setVal = (id, val) => { if (document.activeElement !== $(id)) $(id).value = val; };
         setVal('tf-title', t.title || '');
@@ -308,6 +410,8 @@ app.views['tasks'] = {
         const p = v.proj(t.projectId);
         $('tf-area-hint').textContent = p ? `依專案類別自動帶入「${TaskRules.AREAS[TaskRules.areaFromProject(p)].name}」，可手動改` : '沒掛專案，請自己選';
         $('task-info-section').style.display = v.isNew ? 'none' : '';
+        $('task-links-section').style.display = v.isNew ? 'none' : '';
+        v.renderLinks();
         const created = t.createdAt ? TaskRules.isoDate(new Date(t.createdAt)) : '';
         const ref = t.sourceRef && /^https?:\/\//.test(t.sourceRef)
             ? `<span>原卡片</span><a href="${Utils.escapeHtml(t.sourceRef)}" target="_blank" rel="noopener">開啟${t.source === 'trello' ? ' Trello ' : ''}原卡片</a>`
@@ -318,6 +422,7 @@ app.views['tasks'] = {
             ? `<button type="button" class="btn btn-primary" id="tact-save">儲存</button><button type="button" class="btn btn-secondary" id="tact-cancel">取消</button>`
             : `${t.column !== 'done' ? `<button type="button" class="btn btn-primary" id="tact-done">${Icons.render('check', { size: 15 })} 標記完成</button>` : ''}
                ${TaskRules.isStale(t) ? `<button type="button" class="btn btn-secondary" id="tact-keep">留在本週</button>` : ''}
+               <button type="button" class="btn btn-secondary" id="tact-copy" title="以這張卡為底開新卡">${Icons.render('copy', { size: 14 })} 複製</button>
                <button type="button" class="btn-danger-text" id="tact-del">${Icons.render('trash', { size: 14 })} 刪除</button>`;
     },
 
@@ -415,10 +520,33 @@ app.views['tasks'] = {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && $('task-panel').classList.contains('open') && !e.target.classList?.contains('quick-add')) v.closePanel();
         });
+        // 標題欄 Enter：新卡直接存檔；舊卡確認標題（不換行）
+        $('tf-title').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.shiftKey || v.isImeEnter(e)) return;
+            e.preventDefault();
+            if (v.isNew) v.saveNew(); else e.target.blur();
+        });
         $('tf-title').addEventListener('change', (e) => {
             const val = e.target.value.trim();
             if (!val && !v.isNew) { e.target.value = v.draft.title; v.toast('標題不能空白，已還原'); return; }
             v.commit('title', val);
+        });
+        $('task-links-section').addEventListener('click', (e) => {
+            const del = e.target.closest('[data-link-del]');
+            if (del) { v.setLink(Number(del.dataset.linkDel), false); return; }
+            const add = e.target.closest('[data-link-add]');
+            if (add) { v.closeLinkSearch(); v.setLink(Number(add.dataset.linkAdd), true); return; }
+            const open = e.target.closest('[data-link-open]');
+            if (open) { v.closeLinkSearch(); v.openPanel(Number(open.dataset.linkOpen)); return; }
+            if (e.target.closest('#tf-link-add')) {
+                $('tf-link-add').hidden = true;
+                $('tf-link-search-box').hidden = false;
+                $('tf-link-search').focus();
+            }
+        });
+        $('tf-link-search').addEventListener('input', (e) => v.searchLinks(e.target.value));
+        $('tf-link-search').addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { e.stopPropagation(); v.closeLinkSearch(); }
         });
         $('tf-column').addEventListener('change', (e) => v.commit('column', e.target.value));
         $('tf-start').addEventListener('change', (e) => v.commit('startDate', e.target.value));
@@ -438,22 +566,8 @@ app.views['tasks'] = {
             const id = e.target.closest('button')?.id;
             const t = v.draft;
             if (!t) return;
-            if (id === 'tact-save') {
-                t.title = $('tf-title').value.trim();
-                if (!t.title) { v.toast('標題必填'); $('tf-title').focus(); return; }
-                t.note = $('tf-note').value;
-                t.startDate = $('tf-start').value;
-                t.dueDate = $('tf-due').value;
-                t.order = v.nextOrder(t.column);
-                t.createdAt = new Date().toISOString();
-                t.columnChangedAt = t.createdAt;
-                try {
-                    const saved = await db.add('tasks', t);
-                    v.tasks.push(saved);
-                    v.toast('已新增');
-                    v.closePanel();
-                } catch (err) { v.toast('新增失敗'); }
-            }
+            if (id === 'tact-save') v.saveNew();
+            if (id === 'tact-copy') { v.closeLinkSearch(); v.openPanel(null, t); }
             if (id === 'tact-cancel') v.closePanel();
             if (id === 'tact-done') {
                 await v.commit('column', 'done');
@@ -468,6 +582,11 @@ app.views['tasks'] = {
             if (id === 'tact-del') {
                 if (!confirm(`確定刪除「${t.title}」？刪除後無法復原。`)) return;
                 try {
+                    // 先清掉別張卡指向這張的連結，再刪
+                    for (const o of v.tasks.filter(x => x.id !== t.id && v.linksOf(x).includes(t.id))) {
+                        o.links = v.linksOf(o).filter(x => x !== t.id);
+                        await v.save(o);
+                    }
                     await db.delete('tasks', t.id);
                     v.tasks = v.tasks.filter(x => x.id !== t.id);
                     v.toast('已刪除');

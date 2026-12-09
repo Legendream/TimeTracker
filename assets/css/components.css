@@ -1352,6 +1352,22 @@ textarea:focus {
 .hint { font-size: 0.72rem; color: var(--text-muted); }
 .p-info { font-size: 0.78rem; color: var(--text-secondary); display: grid; grid-template-columns: 72px 1fr; gap: 4px 8px; }
 .p-info a { color: var(--accent-primary); }
+/* 相關卡片 */
+.link-list { display: flex; flex-direction: column; gap: 4px; }
+.link-item, .link-hit { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--bg-primary); font-size: 0.84rem; cursor: pointer; border: none; width: 100%; text-align: left; font-family: inherit; color: var(--text-primary); }
+.link-item:hover, .link-hit:hover { background: rgba(var(--accent-rgb), 0.1); }
+.link-item svg { color: var(--accent-primary); flex-shrink: 0; }
+.link-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-item.done .link-title { text-decoration: line-through; color: var(--text-secondary); }
+.link-col { font-size: 0.74rem; color: var(--text-secondary); flex-shrink: 0; }
+.link-del { border: none; background: none; color: var(--text-secondary); cursor: pointer; padding: 0 2px; font-size: 0.8rem; }
+.link-del:hover { color: var(--danger, #c0392b); }
+.link-empty { font-size: 0.8rem; color: var(--text-secondary); padding: 4px 2px; }
+.link-add-btn { margin-top: 6px; border: none; background: none; color: var(--accent-primary); font-size: 0.84rem; cursor: pointer; padding: 4px 2px; font-family: inherit; }
+.link-search { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.link-search[hidden] { display: none; }
+.link-search input { padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.88rem; font-family: inherit; background: var(--bg-input); color: var(--text-primary); }
+.link-results { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow-y: auto; }
 .panel-foot { padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border-color); display: flex; gap: 8px; align-items: center; }
 .btn-danger-text { margin-left: auto; border: none; background: none; color: var(--danger); font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .task-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: #fff; padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.82rem; opacity: 0; transition: opacity var(--transition-fast); z-index: 60; }

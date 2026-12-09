@@ -79,6 +79,21 @@ def check(data, baseline=None):
         if t.get("column") != "done" and t.get("doneAt"):
             errors.append(f"{tid}：不在完成欄卻有完成日")
 
+    # 3b. 卡片連結：指向存在的卡、不連自己、雙向
+    task_links = {t.get("id"): t.get("links", []) for t in data.get("tasks", [])}
+    for t_id, links in task_links.items():
+        tid = f"tasks id={t_id}"
+        if not isinstance(links, list):
+            errors.append(f"{tid}：links 應該是 id 陣列")
+            continue
+        for other in links:
+            if other == t_id:
+                errors.append(f"{tid}：連結到自己")
+            elif other not in task_links:
+                errors.append(f"{tid}：連結的卡片 {other} 不存在")
+            elif t_id not in (task_links[other] if isinstance(task_links[other], list) else []):
+                errors.append(f"{tid}：連到 {other}，但 {other} 沒有連回來")
+
     # 4. 專案的簡稱、關鍵詞格式
     for p in projects:
         if "aliases" in p and not isinstance(p["aliases"], list):
