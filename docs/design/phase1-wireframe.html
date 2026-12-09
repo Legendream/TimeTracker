@@ -182,6 +182,7 @@ const PROJECTS = [
   { id: 3, name: '示範網站顧問', shortName: '網站', client: '乙單位', category: 'commercial' },
   { id: 4, name: '社群活動籌備', shortName: '社群活動', client: '社群', category: 'pro_bono' },
   { id: 5, name: '寫作與作品', shortName: '寫作', client: '個人', category: 'self_study' },
+  { id: 6, name: '去年的調查案', shortName: '調查案', client: '甲單位', category: 'commercial', status: 'closed' },
 ];
 
 const DAY = 86400000;
@@ -203,6 +204,7 @@ let tasks = [
   { id: 7, title: '[網站] 製作報價單', area: 'work', projectId: 3, column: 'doing', note: '', source: 'trello', dueDate: plus(2) },
   { id: 8, title: '[工作坊] 報告去識別化、排版', area: 'work', projectId: 2, column: 'week', note: '報告連結：https://example.com/report', source: 'trello', dueDate: plus(-6), stale: true },
   { id: 9, title: '[社群活動] 本月電子報', area: 'personal', projectId: 4, column: 'doing', note: '', source: 'trello', dueDate: '' },
+  { id: 15, title: '[調查案] 寄出結案感謝信', area: 'work', projectId: 6, column: 'waiting', note: '專案已結案，示範卡片照常顯示', source: 'manual', dueDate: '' },
   { id: 10, title: '[工作坊] 詢問講師簡報授權', area: 'work', projectId: 2, column: 'waiting', note: '', source: 'trello', dueDate: '' },
   { id: 11, title: '[研究案] 決定測試人選', area: 'work', projectId: 1, column: 'week', note: '', source: 'claude', dueDate: plus(1) },
   { id: 12, title: '[網站] 寄送會議紀錄', area: 'work', projectId: 3, column: 'done', note: '', source: 'manual', doneAt: plus(-2) },
@@ -331,8 +333,11 @@ function quickAdd(btn) {
 const panel = $('#panel'), backdrop = $('#backdrop');
 $('#f-column').innerHTML = COLUMNS.map(c => `<option value="${c.key}">${c.name}</option>`).join('');
 const groups = [...new Set(PROJECTS.map(p => p.client))];
-const projOptions = '<option value="">（不掛專案）</option>' + groups.map(g => `<optgroup label="${g}">${PROJECTS.filter(p => p.client === g).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
-$('#f-project').innerHTML = projOptions;
+// 沿用計時頁：只列進行中的專案，加上這張卡目前掛的專案；已結案的標「[已結案/封存]」
+const projOptions = (currentId) => '<option value="">（不掛專案）</option>' + groups.map(g => {
+  const list = PROJECTS.filter(p => p.client === g && (p.status !== 'closed' || p.id === currentId));
+  return list.length ? `<optgroup label="${g}">${list.map(p => `<option value="${p.id}">${p.status === 'closed' ? '[已結案/封存] ' : ''}${p.name}</option>`).join('')}</optgroup>` : '';
+}).join('');
 // 專案篩選只列出目前領域底下的專案；切換領域後，原本選的專案不在清單裡就回到「全部專案」
 function fillProjectFilter() {
   const list = PROJECTS.filter(p => filterArea === 'all' || areaFromProject(p) === filterArea);
@@ -352,6 +357,7 @@ function openPanel(id) {
   if (isNew) setTimeout(() => $('#f-title').focus(), 250);
 }
 function fillPanel(t) {
+  $('#f-project').innerHTML = projOptions(t.projectId);
   $('#panel-mode').textContent = isNew ? '新增任務' : COLUMNS.find(c => c.key === t.column).name;
   $('#f-title').value = t.title; $('#f-column').value = t.column;
   $('#f-start').value = t.startDate || ''; $('#f-due').value = t.dueDate || '';
