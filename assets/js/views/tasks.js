@@ -402,9 +402,10 @@ app.views['tasks'] = {
             if (!body || v.dragId == null) return;
             e.preventDefault();
             const id = v.dragId;
-            endDrag();
+            // 先用拖曳中的版面算插入位置，再收回放置區（收回會改變欄寬與卡片高度）
             const after = [...body.querySelectorAll('.tcard:not(.dragging)')]
                 .find(el => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
+            endDrag();
             v.moveCard(id, body.dataset.col, after ? Number(after.dataset.id) : null);
         });
 
