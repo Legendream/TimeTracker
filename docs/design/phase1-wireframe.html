@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>任務看板線框 | WorkTime Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+  /* ---- 線框專用樣式：之後實作時移到 components.css ---- */
+  :root {
+    --area-work: #2563eb;
+    --area-personal: #16a34a;
+    --area-home: #d97706;
+  }
+  .wf-banner {
+    background: #fff7ed; color: #9a3412; border: 1px dashed #fdba74;
+    border-radius: var(--radius-sm); padding: 6px 12px; font-size: 0.8rem; margin-bottom: var(--space-md);
+  }
+  .board-header { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-md); flex-wrap: wrap; margin-bottom: var(--space-md); }
+  .board-header h1 { font-size: 1.6rem; letter-spacing: -0.5px; }
+  .board-header p { color: var(--text-secondary); font-size: 0.9rem; }
+  .board-filters { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
+  .filter-label { display: inline-flex; align-items: center; gap: 6px; margin-left: var(--space-sm); font-size: 0.85rem; color: var(--text-secondary); }
+  .board-filters select { width: auto; padding: 5px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); font-size: 0.85rem; }
+  .area-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: var(--space-md); align-items: flex-start; }
+  .col { flex: 1 1 0; min-width: 190px; background: var(--bg-secondary); border-radius: var(--radius-md); display: flex; flex-direction: column; max-height: calc(100vh - 210px); }
+  .col.collapsed { flex: 0 0 44px; min-width: 44px; cursor: pointer; }
+  .col-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font-weight: 600; font-size: 0.88rem; cursor: help; }
+  .col-head .count { color: var(--text-muted); font-weight: 500; font-size: 0.8rem; }
+  .col-head .toggle { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 0 2px; }
+  .col.collapsed .col-head { writing-mode: vertical-rl; padding: 12px 0; margin: 0 auto; gap: 8px; cursor: pointer; }
+  .col.collapsed .col-body, .col.collapsed .col-foot { display: none; }
+  .col-body { padding: 0 8px; overflow-y: auto; min-height: 40px; display: flex; flex-direction: column; gap: 8px; }
+  .col-body.drag-over { background: rgba(0, 102, 204, 0.06); border-radius: var(--radius-sm); }
+  .col-foot { padding: 8px; }
+  .add-btn { width: 100%; text-align: left; border: none; background: none; color: var(--text-secondary); font-size: 0.82rem; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .add-btn:hover { background: rgba(255,255,255,0.6); color: var(--text-primary); }
+  .quick-add { width: 100%; padding: 8px; border: 1px solid var(--accent-secondary); border-radius: var(--radius-sm); font-size: 0.85rem; }
+  .older-link { font-size: 0.75rem; color: var(--accent-primary); padding: 4px 8px; display: block; }
+  .empty { color: var(--text-muted); font-size: 0.78rem; text-align: center; padding: 10px 0; }
+
+  .tcard { background: var(--bg-card); border-radius: var(--radius-sm); padding: 9px 10px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color); cursor: grab; font-size: 0.84rem; display: flex; flex-direction: column; gap: 5px; transition: box-shadow var(--transition-fast); }
+  .tcard:hover { box-shadow: var(--shadow-md); }
+  .tcard.dragging { opacity: 0.45; }
+  .tcard.selected { outline: 2px solid var(--accent-primary); }
+  .tcard .t-title { font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tcard.done .t-title { color: var(--text-muted); text-decoration: line-through; }
+  .t-meta { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 0.76rem; }
+  .t-foot { display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); }
+  .t-due { display: inline-flex; align-items: center; gap: 4px; }
+  .t-due.overdue { color: var(--danger); font-weight: 600; }
+  .t-due.soon { color: #b45309; font-weight: 600; }
+  .t-icons { display: inline-flex; gap: 6px; color: var(--text-muted); }
+  .badge-stale { align-self: flex-start; font-size: 0.68rem; font-weight: 600; color: #92400e; background: #fef3c7; border-radius: var(--radius-full); padding: 1px 8px; }
+
+  .panel-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.12); opacity: 0; pointer-events: none; transition: opacity var(--transition-fast); z-index: 40; }
+  .panel-backdrop.open { opacity: 1; pointer-events: auto; }
+  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100vw; background: var(--bg-card); box-shadow: -8px 0 24px rgba(0,0,0,0.08); transform: translateX(100%); transition: transform var(--transition-normal); z-index: 50; display: flex; flex-direction: column; }
+  .panel.open { transform: translateX(0); }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.85rem; }
+  .panel-body { padding: var(--space-md) var(--space-lg); overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: var(--space-md); }
+  .panel-title { width: 100%; font-size: 1.15rem; font-weight: 600; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 6px 8px; resize: none; font-family: inherit; color: var(--text-primary); }
+  .panel-title:hover, .panel-title:focus { border-color: var(--border-color); outline: none; }
+  .p-section h4 { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 6px; }
+  .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .p-field { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--text-secondary); }
+  .p-field.full { grid-column: 1 / -1; }
+  .p-field input, .p-field select, .p-field textarea { padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.88rem; font-family: inherit; color: var(--text-primary); background: var(--bg-card); }
+  .p-field textarea { min-height: 90px; resize: vertical; }
+  .seg { display: flex; border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; }
+  .seg button { flex: 1; border: none; background: var(--bg-card); padding: 6px 0; font-size: 0.82rem; cursor: pointer; display: inline-flex; gap: 6px; justify-content: center; align-items: center; color: var(--text-secondary); }
+  .seg button + button { border-left: 1px solid var(--border-color); }
+  .seg button.on { background: var(--bg-primary); color: var(--text-primary); font-weight: 600; }
+  .hint { font-size: 0.72rem; color: var(--text-muted); }
+  .p-info { font-size: 0.78rem; color: var(--text-secondary); display: grid; grid-template-columns: 72px 1fr; gap: 4px 8px; }
+  .p-info a { color: var(--accent-primary); }
+  .panel-foot { padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border-color); display: flex; gap: 8px; align-items: center; }
+  .btn-danger-text { margin-left: auto; border: none; background: none; color: var(--danger); font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: #fff; padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.82rem; opacity: 0; transition: opacity var(--transition-fast); z-index: 60; }
+  .toast.show { opacity: 1; }
+  .nav-link.disabled { opacity: 0.55; }
+</style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="brand"><h2 style="color: var(--text-primary); letter-spacing: -1px; font-weight: 800; font-size: 1.5rem;">專案工時追蹤</h2></div>
+    <ul class="nav-menu">
+      <li class="nav-item"><a href="#" class="nav-link active"><i data-icon="kanban" data-size="18"></i> 任務看板</a></li>
+      <li class="nav-item"><a href="#" class="nav-link disabled" data-stub><i data-icon="clock" data-size="18"></i> 當日計時</a></li>
+      <li class="nav-item"><a href="#" class="nav-link disabled" data-stub><i data-icon="folder" data-size="18"></i> 專案管理</a></li>
+      <li class="nav-item"><a href="#" class="nav-link disabled" data-stub><i data-icon="wallet" data-size="18"></i> 財務營收</a></li>
+      <li class="nav-item"><a href="#" class="nav-link disabled" data-stub><i data-icon="file-text" data-size="18"></i> 匯出報表</a></li>
+    </ul>
+  </aside>
+
+  <main class="content">
+    <div class="wf-banner">線框：資料都是假的，操作只存在這個分頁，重新整理就會重置。可以試：拖曳卡片、點卡片、欄底新增、篩選、展開收合的欄。</div>
+
+    <div class="board-header">
+      <div>
+        <h1>任務看板</h1>
+        <p>拖曳卡片排程；截止日逾期標紅、3 天內標黃</p>
+      </div>
+      <button class="btn btn-primary" id="btn-new"><i data-icon="plus" data-size="16"></i> 新增任務</button>
+    </div>
+
+    <div class="board-filters">
+      <button class="filter-chip active" data-area="all">全部</button>
+      <button class="filter-chip" data-area="work"><span class="area-dot" style="background:var(--area-work)"></span> 接案</button>
+      <button class="filter-chip" data-area="personal"><span class="area-dot" style="background:var(--area-personal)"></span> 個人</button>
+      <button class="filter-chip" data-area="home"><span class="area-dot" style="background:var(--area-home)"></span> 家裡</button>
+      <label class="filter-label">專案 <select id="filter-project"></select></label>
+    </div>
+
+    <div class="board" id="board"></div>
+  </main>
+</div>
+
+<div class="panel-backdrop" id="backdrop"></div>
+<aside class="panel" id="panel" aria-label="任務內容">
+  <div class="panel-head"><span id="panel-mode">任務</span><button class="btn-modal-close" id="panel-close" title="關閉（Esc）">✕</button></div>
+  <div class="panel-body">
+    <textarea class="panel-title" id="f-title" rows="2" placeholder="任務標題（必填）"></textarea>
+    <div class="p-section">
+      <h4>排程</h4>
+      <div class="p-grid">
+        <label class="p-field full">欄位<select id="f-column"></select></label>
+        <label class="p-field">開始日<input type="date" id="f-start"></label>
+        <label class="p-field">截止日<input type="date" id="f-due"></label>
+      </div>
+    </div>
+    <div class="p-section">
+      <h4>歸屬</h4>
+      <div class="p-grid">
+        <label class="p-field full">專案<select id="f-project"></select></label>
+        <div class="p-field full">領域
+          <div class="seg" id="f-area">
+            <button data-v="work"><span class="area-dot" style="background:var(--area-work)"></span>接案</button>
+            <button data-v="personal"><span class="area-dot" style="background:var(--area-personal)"></span>個人</button>
+            <button data-v="home"><span class="area-dot" style="background:var(--area-home)"></span>家裡</button>
+          </div>
+          <span class="hint" id="area-hint"></span>
+        </div>
+      </div>
+    </div>
+    <div class="p-section">
+      <h4>備註</h4>
+      <label class="p-field full"><textarea id="f-note" placeholder="連結、資料夾路徑、子步驟…"></textarea></label>
+    </div>
+    <div class="p-section" id="info-section">
+      <h4>資訊</h4>
+      <div class="p-info" id="f-info"></div>
+    </div>
+  </div>
+  <div class="panel-foot" id="panel-foot"></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script src="../../assets/js/components/icons.js"></script>
+<script>
+// 圖示庫沒有看板圖示：線框先在這裡補一個，實作時加進 icons.js
+Icons.registry['kanban'] = '<rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>';
+
+const COLUMNS = [
+  { key: 'someday', name: '有時間再做', def: '還沒決定要不要做的想法', collapsible: true },
+  { key: 'later',   name: '待排程',     def: '決定要做，預計下個月以後開始，或還沒決定哪個月' },
+  { key: 'month',   name: '本月',       def: '決定要做，預計本月開始，但不在本週' },
+  { key: 'week',    name: '本週',       def: '決定要做，預計本週（週一到週日）開始，還沒動手' },
+  { key: 'doing',   name: '進行中',     def: '已經動手，下一步在我，這週會繼續' },
+  { key: 'waiting', name: '等待對方',   def: '還沒結束，但下一步在別人手上' },
+  { key: 'done',    name: '完成',       def: '不需要任何人再動作（只顯示最近 14 天）', collapsible: true },
+];
+const AREAS = { work: { name: '接案', color: 'var(--area-work)' }, personal: { name: '個人', color: 'var(--area-personal)' }, home: { name: '家裡', color: 'var(--area-home)' } };
+// 假專案：category 決定領域預設
+const PROJECTS = [
+  { id: 1, name: '示範研究案', shortName: '研究案', client: '甲單位', category: 'commercial' },
+  { id: 2, name: '示範工作坊', shortName: '工作坊', client: '乙單位', category: 'commercial' },
+  { id: 3, name: '示範網站顧問', shortName: '網站', client: '乙單位', category: 'commercial' },
+  { id: 4, name: '社群活動籌備', shortName: '社群活動', client: '社群', category: 'pro_bono' },
+  { id: 5, name: '寫作與作品', shortName: '寫作', client: '個人', category: 'self_study' },
+];
+
+const DAY = 86400000;
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const plus = (n) => iso(new Date(today.getTime() + n * DAY));
+const monday = (() => { const d = new Date(today); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d; })();
+const lastWeek = new Date(monday.getTime() - 3 * DAY).toISOString();
+const thisWeek = new Date().toISOString();
+
+let nextId = 100;
+let tasks = [
+  { id: 1, title: '整理募款機制的研究筆記', area: 'personal', projectId: null, column: 'someday', note: '', source: 'trello', startDate: '', dueDate: '' },
+  { id: 2, title: '[寫作] 活動心得文章', area: 'personal', projectId: 5, column: 'later', note: '', source: 'trello', dueDate: '' },
+  { id: 3, title: '急救課程剩下兩個模組', area: 'personal', projectId: null, column: 'later', note: '期限前要上完', source: 'trello', dueDate: plus(22) },
+  { id: 4, title: '修陽台的門', area: 'home', projectId: null, column: 'later', note: '', source: 'trello', dueDate: '' },
+  { id: 5, title: '[研究案] 訪談 3 位並逐位整理', area: 'work', projectId: 1, column: 'month', note: '專案資料夾：~/Projects/示範研究案', source: 'trello', startDate: plus(2), dueDate: plus(15) },
+  { id: 6, title: '[研究案] 分頭填報告架構內容', area: 'work', projectId: 1, column: 'later', note: '', source: 'trello', dueDate: plus(21) },
+  { id: 7, title: '[網站] 製作報價單', area: 'work', projectId: 3, column: 'doing', note: '', source: 'trello', dueDate: plus(2) },
+  { id: 8, title: '[工作坊] 報告去識別化、排版', area: 'work', projectId: 2, column: 'week', note: '報告連結：https://example.com/report', source: 'trello', dueDate: plus(-6), stale: true },
+  { id: 9, title: '[社群活動] 本月電子報', area: 'personal', projectId: 4, column: 'doing', note: '', source: 'trello', dueDate: '' },
+  { id: 10, title: '[工作坊] 詢問講師簡報授權', area: 'work', projectId: 2, column: 'waiting', note: '', source: 'trello', dueDate: '' },
+  { id: 11, title: '[研究案] 決定測試人選', area: 'work', projectId: 1, column: 'week', note: '', source: 'claude', dueDate: plus(1) },
+  { id: 12, title: '[網站] 寄送會議紀錄', area: 'work', projectId: 3, column: 'done', note: '', source: 'manual', doneAt: plus(-2) },
+  { id: 13, title: '[工作坊] 請大家填寫領據', area: 'work', projectId: 2, column: 'done', note: '', source: 'trello', doneAt: plus(-5) },
+  { id: 14, title: '[研究案] 舊的已完成卡', area: 'work', projectId: 1, column: 'done', note: '', source: 'trello', doneAt: plus(-20) },
+].map((t, i) => ({ startDate: '', dueDate: '', doneAt: '', order: i, createdAt: plus(-30), sourceRef: t.source === 'trello' ? 'https://trello.com/c/xxxx' : '', ...t, columnChangedAt: t.stale ? lastWeek : thisWeek }));
+
+const collapsed = { someday: true, done: true };
+let filterArea = 'all', filterProject = '';
+let selectedId = null, isNew = false;
+
+const $ = (s) => document.querySelector(s);
+const proj = (id) => PROJECTS.find(p => p.id === id);
+const areaFromProject = (p) => p ? (p.category === 'commercial' ? 'work' : 'personal') : null;
+const daysUntil = (d) => Math.round((new Date(d + 'T00:00:00') - today) / DAY);
+const weekday = '日一二三四五六';
+const fmtDue = (d) => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth() + 1}/${x.getDate()}（${weekday[x.getDay()]}）`; };
+const isStale = (t) => t.column === 'week' && new Date(t.columnChangedAt) < monday;
+const recentDone = (t) => t.column !== 'done' || !t.doneAt || daysUntil(t.doneAt) >= -14;
+const visible = (t) => (filterArea === 'all' || t.area === filterArea) && (!filterProject || String(t.projectId) === filterProject);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
+
+function cardHTML(t) {
+  const p = proj(t.projectId);
+  let due = '';
+  if (t.dueDate && t.column !== 'done') {
+    const n = daysUntil(t.dueDate);
+    const cls = n < 0 ? 'overdue' : n <= 3 ? 'soon' : '';
+    const label = n < 0 ? `逾期 ${-n} 天` : n === 0 ? '今天' : '';
+    due = `<span class="t-due ${cls}">${Icons.render('calendar', { size: 13 })} ${fmtDue(t.dueDate)}${label ? ' · ' + label : ''}</span>`;
+  }
+  const icons = (t.note ? Icons.render('file-text', { size: 13 }) : '') + (['claude', 'antigravity'].includes(t.source) ? `<span title="AI 建議的任務">${Icons.render('sparkles', { size: 13 })}</span>` : '');
+  return `<div class="tcard ${t.column === 'done' ? 'done' : ''} ${t.id === selectedId ? 'selected' : ''}" draggable="true" data-id="${t.id}">
+    ${isStale(t) ? '<span class="badge-stale">上週</span>' : ''}
+    <div class="t-title">${esc(t.title)}</div>
+    <div class="t-meta"><span class="area-dot" style="background:${AREAS[t.area].color}"></span>${p ? esc(p.shortName) : AREAS[t.area].name}</div>
+    ${due || icons ? `<div class="t-foot"><span>${due}</span><span class="t-icons">${icons}</span></div>` : ''}
+  </div>`;
+}
+
+function render() {
+  const board = $('#board');
+  board.innerHTML = COLUMNS.map(c => {
+    const all = tasks.filter(t => t.column === c.key && visible(t)).sort((a, b) => a.order - b.order);
+    const shown = all.filter(recentDone);
+    const older = all.length - shown.length;
+    if (c.collapsible && collapsed[c.key]) {
+      return `<section class="col collapsed" data-col="${c.key}" title="${c.def}（點一下展開）"><div class="col-head"><span>${c.name}</span><span class="count">${shown.length}</span></div></section>`;
+    }
+    return `<section class="col" data-col="${c.key}">
+      <div class="col-head" title="${c.def}"><span>${c.name} <span class="count">${shown.length}</span></span>${c.collapsible ? `<button class="toggle" data-collapse="${c.key}" title="收合">‹</button>` : ''}</div>
+      <div class="col-body" data-col="${c.key}">${shown.map(cardHTML).join('') || '<div class="empty">沒有卡片</div>'}</div>
+      <div class="col-foot">
+        ${c.key === 'done' && older ? `<a href="#" class="older-link" data-stub>另有 ${older} 張較早完成 →</a>` : ''}
+        ${c.key !== 'done' ? `<button class="add-btn" data-add="${c.key}">${Icons.render('plus', { size: 14 })} 新增</button>` : ''}
+      </div>
+    </section>`;
+  }).join('');
+}
+
+// ---- 拖曳 ----
+let dragId = null;
+document.addEventListener('dragstart', e => { const c = e.target.closest('.tcard'); if (!c) return; dragId = +c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragend', e => { const c = e.target.closest('.tcard'); if (c) c.classList.remove('dragging'); document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over')); });
+document.addEventListener('dragover', e => {
+  const body = e.target.closest('.col-body') || e.target.closest('.col.collapsed');
+  if (!body || dragId == null) return;
+  e.preventDefault();
+  document.querySelectorAll('.drag-over').forEach(x => x !== body && x.classList.remove('drag-over'));
+  body.classList.add('drag-over');
+});
+document.addEventListener('drop', e => {
+  const body = e.target.closest('.col-body') || e.target.closest('.col.collapsed');
+  if (!body || dragId == null) return;
+  e.preventDefault();
+  const col = body.dataset.col;
+  const t = tasks.find(x => x.id === dragId);
+  const siblings = tasks.filter(x => x.column === col && x.id !== t.id).sort((a, b) => a.order - b.order);
+  const after = [...body.querySelectorAll('.tcard:not(.dragging)')].find(el => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
+  const idx = after ? siblings.findIndex(x => x.id === +after.dataset.id) : siblings.length;
+  siblings.splice(idx, 0, t);
+  if (t.column !== col) { moveTo(t, col); }
+  siblings.forEach((x, i) => x.order = i);
+  dragId = null;
+  render(); if (selectedId === t.id) fillPanel(t);
+});
+function moveTo(t, col) {
+  t.column = col; t.columnChangedAt = new Date().toISOString();
+  t.doneAt = col === 'done' ? iso(today) : '';
+  toast(`已移到「${COLUMNS.find(c => c.key === col).name}」`);
+}
+
+// ---- 點擊 ----
+document.addEventListener('click', e => {
+  const stub = e.target.closest('[data-stub]'); if (stub) { e.preventDefault(); toast('線框只做任務看板'); return; }
+  const coll = e.target.closest('.col.collapsed'); if (coll) { collapsed[coll.dataset.col] = false; render(); return; }
+  const tg = e.target.closest('[data-collapse]'); if (tg) { collapsed[tg.dataset.collapse] = true; render(); return; }
+  const add = e.target.closest('[data-add]'); if (add) { quickAdd(add); return; }
+  const card = e.target.closest('.tcard'); if (card) { openPanel(+card.dataset.id); return; }
+  const chip = e.target.closest('[data-area]'); if (chip) {
+    filterArea = chip.dataset.area;
+    document.querySelectorAll('[data-area]').forEach(c => c.classList.toggle('active', c === chip)); fillProjectFilter(); render(); return;
+  }
+});
+$('#filter-project').addEventListener('change', e => { filterProject = e.target.value; render(); });
+$('#btn-new').addEventListener('click', () => openPanel(null));
+
+function quickAdd(btn) {
+  const foot = btn.parentElement; const col = btn.dataset.add;
+  btn.outerHTML = `<input class="quick-add" placeholder="輸入標題，Enter 新增，Esc 取消">`;
+  const input = foot.querySelector('.quick-add'); input.focus();
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') render();
+    if (ev.key === 'Enter' && input.value.trim()) {
+      const order = Math.max(-1, ...tasks.filter(t => t.column === col).map(t => t.order)) + 1;
+      tasks.push({ id: nextId++, title: input.value.trim(), area: filterArea === 'all' ? 'personal' : filterArea, projectId: null, column: col, order, note: '', source: 'manual', sourceRef: '', startDate: '', dueDate: '', doneAt: '', createdAt: iso(today), columnChangedAt: new Date().toISOString() });
+      render(); toast('已新增，點卡片補細節');
+    }
+  });
+  input.addEventListener('blur', () => setTimeout(render, 150));
+}
+
+// ---- 側邊面板 ----
+const panel = $('#panel'), backdrop = $('#backdrop');
+$('#f-column').innerHTML = COLUMNS.map(c => `<option value="${c.key}">${c.name}</option>`).join('');
+const groups = [...new Set(PROJECTS.map(p => p.client))];
+const projOptions = '<option value="">（不掛專案）</option>' + groups.map(g => `<optgroup label="${g}">${PROJECTS.filter(p => p.client === g).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
+$('#f-project').innerHTML = projOptions;
+// 專案篩選只列出目前領域底下的專案；切換領域後，原本選的專案不在清單裡就回到「全部專案」
+function fillProjectFilter() {
+  const list = PROJECTS.filter(p => filterArea === 'all' || areaFromProject(p) === filterArea);
+  if (!list.some(p => String(p.id) === filterProject)) filterProject = '';
+  $('#filter-project').innerHTML = '<option value="">全部專案</option>' + list.map(p => `<option value="${p.id}">${p.shortName}</option>`).join('');
+  $('#filter-project').value = filterProject;
+}
+fillProjectFilter();
+
+let draft = null;
+function openPanel(id) {
+  isNew = id == null;
+  draft = isNew ? { id: null, title: '', area: 'personal', projectId: null, column: 'later', note: '', source: 'manual', sourceRef: '', startDate: '', dueDate: '', doneAt: '', createdAt: iso(today), columnChangedAt: new Date().toISOString() } : tasks.find(t => t.id === id);
+  selectedId = id; render();
+  fillPanel(draft);
+  panel.classList.add('open'); backdrop.classList.add('open');
+  if (isNew) setTimeout(() => $('#f-title').focus(), 250);
+}
+function fillPanel(t) {
+  $('#panel-mode').textContent = isNew ? '新增任務' : COLUMNS.find(c => c.key === t.column).name;
+  $('#f-title').value = t.title; $('#f-column').value = t.column;
+  $('#f-start').value = t.startDate || ''; $('#f-due').value = t.dueDate || '';
+  $('#f-project').value = t.projectId || ''; $('#f-note').value = t.note || '';
+  document.querySelectorAll('#f-area button').forEach(b => b.classList.toggle('on', b.dataset.v === t.area));
+  const p = proj(t.projectId);
+  $('#area-hint').textContent = p ? `依專案類別自動帶入「${AREAS[areaFromProject(p)].name}」，可手動改` : '沒掛專案，請自己選';
+  const src = { manual: '手動新增', trello: 'Trello 搬家', claude: 'Claude 建議', antigravity: 'Antigravity 建議' }[t.source];
+  $('#info-section').style.display = isNew ? 'none' : '';
+  $('#f-info').innerHTML = `<span>來源</span><span>${src}</span>` +
+    (t.sourceRef ? `<span>原卡片</span><a href="#" data-stub>開啟 Trello 卡片</a>` : '') +
+    `<span>建立</span><span>${t.createdAt}</span>` + (t.doneAt ? `<span>完成</span><span>${t.doneAt}</span>` : '');
+  $('#panel-foot').innerHTML = isNew
+    ? `<button class="btn btn-primary" id="act-save">儲存</button><button class="btn btn-secondary" id="act-cancel">取消</button>`
+    : `${t.column !== 'done' ? `<button class="btn btn-primary" id="act-done">${Icons.render('check', { size: 15 })} 標記完成</button>` : ''}
+       ${isStale(t) ? `<button class="btn btn-secondary" id="act-keep">留在本週</button>` : ''}
+       <button class="btn-danger-text" id="act-del">${Icons.render('trash', { size: 14 })} 刪除</button>`;
+}
+function closePanel() { panel.classList.remove('open'); backdrop.classList.remove('open'); selectedId = null; draft = null; render(); }
+function commit(field, value) {
+  if (!draft) return;
+  if (field === 'column' && !isNew && value !== draft.column) { moveTo(draft, value); }
+  else draft[field] = value;
+  if (!isNew) { render(); fillPanel(draft); }
+}
+$('#panel-close').addEventListener('click', closePanel);
+backdrop.addEventListener('click', closePanel);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('open') && !e.target.classList?.contains('quick-add')) closePanel(); });
+$('#f-title').addEventListener('change', e => commit('title', e.target.value.trim() || draft.title));
+$('#f-column').addEventListener('change', e => commit('column', e.target.value));
+$('#f-start').addEventListener('change', e => commit('startDate', e.target.value));
+$('#f-due').addEventListener('change', e => commit('dueDate', e.target.value));
+$('#f-note').addEventListener('change', e => commit('note', e.target.value));
+$('#f-project').addEventListener('change', e => {
+  const p = proj(+e.target.value);
+  draft.projectId = p ? p.id : null;
+  if (p) draft.area = areaFromProject(p);
+  if (!isNew) render();
+  fillPanel(draft);
+});
+$('#f-area').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { draft.area = b.dataset.v; if (!isNew) render(); fillPanel(draft); } });
+$('#panel-foot').addEventListener('click', e => {
+  const id = e.target.closest('button')?.id;
+  if (id === 'act-save') {
+    draft.title = $('#f-title').value.trim();
+    if (!draft.title) { toast('標題必填'); $('#f-title').focus(); return; }
+    draft.id = nextId++; draft.order = Math.max(-1, ...tasks.filter(t => t.column === draft.column).map(t => t.order)) + 1;
+    tasks.push(draft); toast('已新增'); closePanel();
+  }
+  if (id === 'act-cancel') closePanel();
+  if (id === 'act-done') { moveTo(draft, 'done'); collapsed.done = false; closePanel(); }
+  if (id === 'act-keep') { draft.columnChangedAt = new Date().toISOString(); render(); fillPanel(draft); toast('已清除「上週」標記'); }
+  if (id === 'act-del') {
+    if (confirm(`確定刪除「${draft.title}」？刪除後無法復原。`)) { tasks = tasks.filter(t => t !== draft); toast('已刪除'); closePanel(); }
+  }
+});
+
+Icons.replace(document);
+render();
+</script>
+</body>
+</html>
