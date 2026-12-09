@@ -51,6 +51,19 @@ const TaskRules = {
         t.doneAt = col === 'done' ? TaskRules.isoDate() : '';
     },
 
+    // 欄內排序：截止日近到遠，沒截止日放最後；「完成」欄改依完成日新到舊。
+    // 同日或都沒日期時照 order（原本的先後），再照 id，排序結果固定
+    sortCards: (list, col) => {
+        const byOrder = (a, b) => ((a.order ?? 0) - (b.order ?? 0)) || ((a.id ?? 0) - (b.id ?? 0));
+        if (col === 'done') {
+            return [...list].sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '') || byOrder(a, b));
+        }
+        return [...list].sort((a, b) => {
+            if (!!a.dueDate !== !!b.dueDate) return a.dueDate ? -1 : 1;
+            return (a.dueDate || '').localeCompare(b.dueDate || '') || byOrder(a, b);
+        });
+    },
+
     newTask: (fields) => ({
         title: '', area: 'work', projectId: null, stage: '', column: 'later', order: 0,
         columnChangedAt: new Date().toISOString(), startDate: '', dueDate: '', note: '',
@@ -184,7 +197,7 @@ app.views['tasks'] = {
         if (!board) return;
         v.renderHero();
         board.innerHTML = TaskRules.COLUMNS.map(c => {
-            const all = v.tasks.filter(t => t.column === c.key && v.visible(t)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            const all = TaskRules.sortCards(v.tasks.filter(t => t.column === c.key && v.visible(t)), c.key);
             const shown = (c.key === 'done' && !v.showOlderDone) ? all.filter(TaskRules.isRecentDone) : all;
             const older = all.length - all.filter(TaskRules.isRecentDone).length;
             if (c.collapsible && v.collapsed[c.key]) {
@@ -215,21 +228,17 @@ app.views['tasks'] = {
         return saved;
     },
 
-    moveCard: async (id, col, beforeId) => {
+    // 換欄：欄內位置由排序規則決定，所以只換欄、排到該欄 order 最後；同欄不動
+    moveCard: async (id, col) => {
         const v = app.views['tasks'];
         const t = v.tasks.find(x => x.id === id);
-        if (!t) return;
-        const siblings = v.tasks.filter(x => x.column === col && x.id !== id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        const idx = beforeId != null ? siblings.findIndex(x => x.id === beforeId) : -1;
-        siblings.splice(idx < 0 ? siblings.length : idx, 0, t);
-        const changedCol = t.column !== col;
-        if (changedCol) TaskRules.applyMove(t, col);
-        const dirty = [];
-        siblings.forEach((x, i) => { if (x.order !== i || x === t) { x.order = i; dirty.push(x); } });
+        if (!t || t.column === col) return;
+        TaskRules.applyMove(t, col);
+        t.order = v.nextOrder(col);
         v.render();
         try {
-            for (const x of dirty) await v.save(x);
-            if (changedCol) v.toast(`已移到「${TaskRules.columnName(col)}」`, 3000);
+            await v.save(t);
+            v.toast(`已移到「${TaskRules.columnName(col)}」`, 3000);
         } catch (e) {
             v.toast('存檔失敗，請重新整理');
         }
@@ -498,6 +507,12 @@ app.views['tasks'] = {
         view.addEventListener('dragover', (e) => {
             const body = e.target.closest('.col-body') || e.target.closest('.col.collapsed');
             if (!body || v.dragId == null) return;
+            // 同欄依截止日排序，不能拖曳調整上下，不接受放下
+            const dragged = v.tasks.find(x => x.id === v.dragId);
+            if (dragged && dragged.column === body.dataset.col) {
+                view.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+                return;
+            }
             e.preventDefault();
             view.querySelectorAll('.drag-over').forEach(x => x !== body && x.classList.remove('drag-over'));
             body.classList.add('drag-over');
@@ -507,11 +522,8 @@ app.views['tasks'] = {
             if (!body || v.dragId == null) return;
             e.preventDefault();
             const id = v.dragId;
-            // 先用拖曳中的版面算插入位置，再收回放置區（收回會改變欄寬與卡片高度）
-            const after = [...body.querySelectorAll('.tcard:not(.dragging)')]
-                .find(el => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
             endDrag();
-            v.moveCard(id, body.dataset.col, after ? Number(after.dataset.id) : null);
+            v.moveCard(id, body.dataset.col);
         });
 
         // 面板
