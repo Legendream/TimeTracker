@@ -283,6 +283,8 @@ app.views['dashboard'] = {
         if (document.getElementById('proj-subitems')) {
             document.getElementById('proj-subitems').value = '';
         }
+        if (document.getElementById('proj-short-name')) document.getElementById('proj-short-name').value = '';
+        if (document.getElementById('proj-aliases')) document.getElementById('proj-aliases').value = '';
 
         if (modal) modal.classList.add('active');
         document.getElementById('proj-name').focus();
@@ -694,6 +696,10 @@ app.views['dashboard'] = {
 
         const subitemsInput = document.getElementById('proj-subitems');
         const subItems = subitemsInput ? subitemsInput.value.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+        const shortNameInput = document.getElementById('proj-short-name');
+        const aliasesInput = document.getElementById('proj-aliases');
+        const shortName = shortNameInput ? shortNameInput.value.trim() : '';
+        const aliases = aliasesInput ? aliasesInput.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean) : [];
 
         const projectData = {
             year,
@@ -707,6 +713,8 @@ app.views['dashboard'] = {
             billingType,
             subItems,
             types,
+            shortName,
+            aliases,
             createdAt: new Date().toISOString()
         };
 
@@ -718,7 +726,8 @@ app.views['dashboard'] = {
                 const existing = await db.get('projects', pid);
                 projectData.id = pid;
                 projectData.createdAt = existing ? existing.createdAt : new Date().toISOString();
-                await db.put('projects', projectData);
+                // 保留表單上沒有的欄位（例如 invoiceDir），只覆蓋表單有的欄位
+                await db.put('projects', { ...(existing || {}), ...projectData });
             } else {
                 savedPid = await db.add('projects', projectData);
             }
@@ -777,6 +786,12 @@ app.views['dashboard'] = {
             if (document.getElementById('proj-subitems')) {
                 document.getElementById('proj-subitems').value = (project.subItems || []).join(', ');
             }
+            if (document.getElementById('proj-short-name')) {
+                document.getElementById('proj-short-name').value = project.shortName || '';
+            }
+            if (document.getElementById('proj-aliases')) {
+                document.getElementById('proj-aliases').value = (project.aliases || []).join(', ');
+            }
 
             app.views['dashboard'].syncBillingFormUI();
 
@@ -819,24 +834,22 @@ app.views['dashboard'] = {
             const projectRevenues = allRevenues.filter(r => Number(r.projectId) === Number(id));
             const totalAmount = projectRevenues.reduce((sum, r) => sum + Number(r.amount || 0), 0);
 
-            let confirmMsg = `確定要刪除專案【${project.name}】嗎？此動作無法復原。\n\n`;
-            if (projectEntries.length > 0 || projectRevenues.length > 0) {
-                confirmMsg += `⚠️ 關聯數據盤點：\n`;
-                if (projectEntries.length > 0) confirmMsg += `• 工時紀錄：共 ${projectEntries.length} 筆（合計 ${totalHours.toFixed(1)} 小時）\n`;
-                if (projectRevenues.length > 0) confirmMsg += `• 收款紀錄：共 ${projectRevenues.length} 筆（合計 $${totalAmount.toLocaleString()} 元）\n`;
-                confirmMsg += `\n確定要連帶徹底清除這些關聯紀錄，避免殘留孤兒數據嗎？`;
+            const allTasks = await db.getAll('tasks');
+            const projectTasks = allTasks.filter(t => Number(t.projectId) === Number(id));
+
+            // 有工時、收款或任務的專案不能刪，只能結案（規則見 docs/資料規則.md）
+            if (projectEntries.length > 0 || projectRevenues.length > 0 || projectTasks.length > 0) {
+                let blockMsg = `專案【${project.name}】已有資料，不能刪除：\n\n`;
+                if (projectEntries.length > 0) blockMsg += `• 工時紀錄 ${projectEntries.length} 筆（合計 ${totalHours.toFixed(1)} 小時）\n`;
+                if (projectRevenues.length > 0) blockMsg += `• 收款紀錄 ${projectRevenues.length} 筆（合計 $${totalAmount.toLocaleString()} 元）\n`;
+                if (projectTasks.length > 0) blockMsg += `• 任務 ${projectTasks.length} 張\n`;
+                blockMsg += `\n專案做完請改用「結案／封存」，資料會保留，復盤統計不受影響。`;
+                alert(blockMsg);
+                return;
             }
 
-            if (!confirm(confirmMsg)) return;
+            if (!confirm(`確定要刪除專案【${project.name}】嗎？這個專案沒有任何工時、收款或任務。此動作無法復原。`)) return;
 
-            // Cascade delete related entries
-            for (const entry of projectEntries) {
-                await db.delete('entries', entry.id);
-            }
-            // Cascade delete related revenues
-            for (const rev of projectRevenues) {
-                await db.delete('manualRevenue', rev.id);
-            }
             // Delete project
             await db.delete('projects', id);
 
@@ -861,7 +874,7 @@ app.views['dashboard'] = {
                 window.location.hash = 'dashboard';
             }
 
-            alert(`專案【${project.name}】及相關關聯資料已成功刪除。`);
+            alert(`專案【${project.name}】已刪除。`);
         } catch (e) {
             console.error("Delete error", e);
             alert("刪除失敗：" + e.message);
