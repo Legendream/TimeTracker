@@ -1,6 +1,7 @@
 const app = {
     router: {
         routes: {
+            'tasks': 'tasks-view',
             'dashboard': 'dashboard-view',
             'project-details': 'project-details-view',
             'timer': 'timer-view',

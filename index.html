@@ -24,6 +24,11 @@
 
             <ul class="nav-menu">
                 <li class="nav-item">
+                    <a href="#tasks" class="nav-link" data-view="tasks">
+                        <i data-icon="kanban" data-size="18"></i> 任務看板
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="#timer" class="nav-link" data-view="timer">
                         <i data-icon="clock" data-size="18"></i> 當日計時
                     </a>
@@ -52,6 +57,26 @@
 
         <!-- Main Content -->
         <main class="content">
+
+            <!-- Tasks Board View（任務看板，第 1 期） -->
+            <section id="tasks-view" class="view-section">
+                <div class="board-header">
+                    <div>
+                        <h1>任務看板</h1>
+                        <p>拖曳卡片排程；截止日逾期標紅、3 天內標黃</p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="btn-new-task"><i data-icon="plus" data-size="16"></i> 新增任務</button>
+                </div>
+                <div class="board-filters">
+                    <button type="button" class="filter-chip active" data-area-filter="all">全部</button>
+                    <button type="button" class="filter-chip" data-area-filter="work"><span class="area-dot" style="background:var(--area-work)"></span> 接案</button>
+                    <button type="button" class="filter-chip" data-area-filter="personal"><span class="area-dot" style="background:var(--area-personal)"></span> 個人</button>
+                    <button type="button" class="filter-chip" data-area-filter="home"><span class="area-dot" style="background:var(--area-home)"></span> 家裡</button>
+                    <label class="filter-label">專案 <select id="task-filter-project"></select></label>
+                </div>
+                <div class="board" id="task-board"></div>
+
+            </section>
 
 
             <!-- Dashboard View -->
@@ -874,6 +899,16 @@
                     <label for="proj-name">專案名稱</label>
                     <input type="text" id="proj-name" placeholder="例如：品牌形象規劃、顧問委託案..." required>
                 </div>
+                <div class="grid-2" style="gap: 0.75rem;">
+                    <div class="form-group">
+                        <label for="proj-short-name">簡稱（任務看板用）</label>
+                        <input type="text" id="proj-short-name" placeholder="例如：研究案、網站改版" maxlength="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="proj-aliases">關鍵詞（逗號分隔）</label>
+                        <input type="text" id="proj-aliases" placeholder="其他叫法、已併入的舊專案名">
+                    </div>
+                </div>
                 <div class="form-group">
                     <label for="proj-client">合作單位 / 客戶組織</label>
                     <input type="text" id="proj-client" list="clients-master-datalist" placeholder="例如：合作夥伴、委託單位、企業機構..." autocomplete="off">
@@ -1226,12 +1261,54 @@
     <datalist id="subitems-datalist"></datalist>
 
     <!-- Scripts -->
+    <!-- 任務看板側邊面板：放在 body 層，避免被 .view-section 的動畫影響 fixed 定位 -->
+        <div class="panel-backdrop" id="task-panel-backdrop"></div>
+        <aside class="task-panel" id="task-panel" aria-label="任務內容">
+            <div class="panel-head"><span id="task-panel-mode">任務</span><button type="button" class="btn-modal-close" id="task-panel-close" title="關閉（Esc）">✕</button></div>
+            <div class="panel-body">
+                <textarea class="panel-title" id="tf-title" rows="2" placeholder="任務標題（必填）"></textarea>
+                <div class="p-section">
+                    <h4>排程</h4>
+                    <div class="p-grid">
+                        <label class="p-field full">欄位<select id="tf-column"></select></label>
+                        <label class="p-field">開始日<input type="date" id="tf-start"></label>
+                        <label class="p-field">截止日<input type="date" id="tf-due"></label>
+                    </div>
+                </div>
+                <div class="p-section">
+                    <h4>歸屬</h4>
+                    <div class="p-grid">
+                        <label class="p-field full">專案<select id="tf-project"></select></label>
+                        <div class="p-field full">領域
+                            <div class="seg" id="tf-area">
+                                <button type="button" data-v="work"><span class="area-dot" style="background:var(--area-work)"></span>接案</button>
+                                <button type="button" data-v="personal"><span class="area-dot" style="background:var(--area-personal)"></span>個人</button>
+                                <button type="button" data-v="home"><span class="area-dot" style="background:var(--area-home)"></span>家裡</button>
+                            </div>
+                            <span class="hint" id="tf-area-hint"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-section">
+                    <h4>備註</h4>
+                    <label class="p-field full"><textarea id="tf-note" placeholder="連結、資料夾路徑、子步驟…"></textarea></label>
+                </div>
+                <div class="p-section" id="task-info-section">
+                    <h4>資訊</h4>
+                    <div class="p-info" id="tf-info"></div>
+                </div>
+            </div>
+            <div class="panel-foot" id="task-panel-foot"></div>
+        </aside>
+        <div class="task-toast" id="tasks-toast"></div>
+
     <script src="assets/js/db.js"></script>
     <script src="assets/js/components/icons.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/components/custom-select.js"></script>
     <script src="assets/js/app.js"></script>
 
+    <script src="assets/js/views/tasks.js"></script>
     <script src="assets/js/views/dashboard.js"></script>
     <script src="assets/js/views/project-details.js"></script>
     <script src="assets/js/views/timer.js"></script>

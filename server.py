@@ -1,6 +1,10 @@
 import os
+import sys
 import json
+import shutil
+import argparse
 import urllib.parse
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, HTTPServer
 
 # 設定工作目錄為專案的父目錄，確保靜態檔案的網址路徑維持 /Time%20Tracker/index.html
@@ -8,8 +12,37 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PARENT_DIR = os.path.dirname(SCRIPT_DIR)
 os.chdir(PARENT_DIR)
 
+# 啟動參數：測試時用 --data 指向複製出來的資料檔、--port 換另一個 port，正式資料檔就不會被碰到
+_parser = argparse.ArgumentParser(description="WorkTime Pro 本地伺服器")
+_parser.add_argument("--data", default="~/Documents/TimeTrackerData.json", help="資料檔路徑")
+_parser.add_argument("--port", type=int, default=5500, help="伺服器 port")
+ARGS = _parser.parse_args()
+
 # 本地 JSON 資料庫路徑
-DB_FILE = os.path.expanduser("~/Documents/TimeTrackerData.json")
+DB_FILE = os.path.abspath(os.path.expanduser(ARGS.data))
+
+# 自動備份：放在資料檔旁的 TimeTrackerBackups/，只保留最近 BACKUP_KEEP 份
+BACKUP_DIR = os.path.join(os.path.dirname(DB_FILE), "TimeTrackerBackups")
+BACKUP_KEEP = 30
+
+def backup_db(reason="startup"):
+    """把資料檔複製一份到備份資料夾，檔名帶時間。回傳備份路徑；資料檔不存在時回傳 None。"""
+    if not os.path.exists(DB_FILE):
+        return None
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    base = os.path.splitext(os.path.basename(DB_FILE))[0]
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dest = os.path.join(BACKUP_DIR, f"{base}_{reason}_{stamp}.json")
+    shutil.copy2(DB_FILE, dest)
+    # 只清理同一個資料檔、同一種原因的舊備份（例如啟動備份），匯入前備份等其他檔案不動
+    prefix = f"{base}_{reason}_"
+    olds = sorted(
+        (n for n in os.listdir(BACKUP_DIR) if n.startswith(prefix) and n.endswith(".json")),
+        key=lambda n: os.path.getmtime(os.path.join(BACKUP_DIR, n)),
+    )
+    for name in olds[:-BACKUP_KEEP]:
+        os.remove(os.path.join(BACKUP_DIR, name))
+    return dest
 
 # 初始化空白資料庫
 def init_db():
@@ -19,13 +52,17 @@ def init_db():
             "entries": [],
             "settings": [],
             "annualGoals": [],
-            "manualRevenue": []
+            "manualRevenue": [],
+            "tasks": []
         }
         with open(DB_FILE, 'w', encoding='utf-8') as f:
             json.dump(default_data, f, ensure_ascii=False, indent=2)
         print(f"已在 {DB_FILE} 初始化空白資料庫。")
 
 init_db()
+_startup_backup = backup_db("startup")
+if _startup_backup:
+    print(f"已備份資料檔：{_startup_backup}")
 
 def read_db():
     try:
@@ -274,4 +311,5 @@ def run(port=5500):
         httpd.server_close()
 
 if __name__ == '__main__':
-    run()
+    print(f"資料檔：{DB_FILE}")
+    run(ARGS.port)

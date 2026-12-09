@@ -22,6 +22,11 @@
     --warning: #f59e0b;
     /* Amber */
     --danger: #ef4444;
+
+    /* 任務領域色（與專案類別同色系） */
+    --area-work: #2563eb;
+    --area-personal: #16a34a;
+    --area-home: #d97706;
     /* Red */
 
     /* Spacing */
