@@ -1300,6 +1300,12 @@ textarea:focus {
 .col.collapsed .col-body, .col.collapsed .col-foot { display: none; }
 .col-body { padding: 0 8px; overflow-y: auto; min-height: 40px; display: flex; flex-direction: column; gap: 8px; }
 .col-body.drag-over { background: rgba(var(--accent-rgb), 0.08); border-radius: var(--radius-sm); }
+/* 拖曳中：收合的欄展開成放置區 */
+.board.drag-active .col:not(.collapsed) { min-width: 150px; }
+.board.drag-active .col.collapsed { flex: 0 0 100px; min-width: 100px; min-height: 280px; align-self: stretch; border: 2px dashed var(--accent-secondary); background: rgba(255, 255, 255, 0.7); justify-content: center; align-items: center; gap: 10px; }
+.board.drag-active .col.collapsed .col-head { margin: 0; }
+.board.drag-active .col.collapsed::after { content: '放到這裡'; font-size: 0.8rem; font-weight: 600; color: var(--accent-primary); }
+.board.drag-active .col.collapsed.drag-over { border-style: solid; border-color: var(--accent-primary); background: rgba(var(--accent-rgb), 0.1); }
 .col-foot { padding: 8px; }
 .add-btn { width: 100%; text-align: left; border: none; background: none; color: var(--text-secondary); font-size: 0.82rem; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .add-btn:hover { background: rgba(255,255,255,0.6); color: var(--text-primary); }

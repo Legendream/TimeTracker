@@ -95,13 +95,13 @@ app.views['tasks'] = {
     proj: (id) => app.views['tasks'].projects.find(p => Number(p.id) === Number(id)),
     el: (sel) => document.querySelector(`#tasks-view ${sel}`),
 
-    toast: (msg) => {
+    toast: (msg, ms = 1800) => {
         const el = document.getElementById('tasks-toast');
         if (!el) return;
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(app.views['tasks']._toastT);
-        app.views['tasks']._toastT = setTimeout(() => el.classList.remove('show'), 1800);
+        app.views['tasks']._toastT = setTimeout(() => el.classList.remove('show'), ms);
     },
 
     visible: (t) => {
@@ -220,7 +220,7 @@ app.views['tasks'] = {
         v.render();
         try {
             for (const x of dirty) await v.save(x);
-            if (changedCol) v.toast(`已移到「${TaskRules.columnName(col)}」`);
+            if (changedCol) v.toast(`已移到「${TaskRules.columnName(col)}」`, 3000);
         } catch (e) {
             v.toast('存檔失敗，請重新整理');
         }
@@ -377,12 +377,18 @@ app.views['tasks'] = {
             c.classList.add('dragging');
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', c.dataset.id);
+            // 收合的欄在拖曳時展開成放置區；延到下一輪再改版面，避免瀏覽器取消拖曳
+            setTimeout(() => { if (v.dragId != null) $('task-board').classList.add('drag-active'); }, 0);
         });
+        const endDrag = () => {
+            $('task-board').classList.remove('drag-active');
+            view.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+            v.dragId = null;
+        };
         view.addEventListener('dragend', (e) => {
             const c = e.target.closest('.tcard');
             if (c) c.classList.remove('dragging');
-            view.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
-            v.dragId = null;
+            endDrag();
         });
         view.addEventListener('dragover', (e) => {
             const body = e.target.closest('.col-body') || e.target.closest('.col.collapsed');
@@ -396,7 +402,7 @@ app.views['tasks'] = {
             if (!body || v.dragId == null) return;
             e.preventDefault();
             const id = v.dragId;
-            v.dragId = null;
+            endDrag();
             const after = [...body.querySelectorAll('.tcard:not(.dragging)')]
                 .find(el => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
             v.moveCard(id, body.dataset.col, after ? Number(after.dataset.id) : null);
