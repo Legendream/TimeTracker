@@ -176,6 +176,7 @@ Time Tracker/
 
 ## 💾 資料備份與安全性（Backup & Privacy）
 
+- **自動備份**：有 iCloud Drive 時，每天的資料副本與刪改紀錄會寫到 `WorkTime備份/`。
 - **備份資料**：只需複製本機的 `~/Documents/TimeTrackerData.json` 即可完成完整備份。
 - **還原資料**：將備份的 JSON 檔案放回 `~/Documents/` 並重新開啟網頁即可。
 - **隱私聲明**：本工具不包含任何遠端追蹤碼（Telemetry）、分析工具（Analytics）或外部 API 呼叫，您的工時與財務數字永遠只留在您的硬碟中。

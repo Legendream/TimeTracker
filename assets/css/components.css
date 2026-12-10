@@ -1372,3 +1372,19 @@ textarea:focus {
 .btn-danger-text { margin-left: auto; border: none; background: none; color: var(--danger); font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .task-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: #fff; padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.82rem; opacity: 0; transition: opacity var(--transition-fast); z-index: 60; }
 .task-toast.show { opacity: 1; }
+
+/* 異地備份失敗提醒 */
+.backup-notice {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 2000;
+    max-width: 24rem;
+    padding: 0.75rem 1rem;
+    background: var(--bg-primary);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
