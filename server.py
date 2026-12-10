@@ -7,6 +7,8 @@ import urllib.parse
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, HTTPServer
 
+from backup_mirror import Mirror
+
 # 設定工作目錄為專案的父目錄，確保靜態檔案的網址路徑維持 /Time%20Tracker/index.html
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PARENT_DIR = os.path.dirname(SCRIPT_DIR)
@@ -16,6 +18,7 @@ os.chdir(PARENT_DIR)
 _parser = argparse.ArgumentParser(description="WorkTime Pro 本地伺服器")
 _parser.add_argument("--data", default="~/Documents/TimeTrackerData.json", help="資料檔路徑")
 _parser.add_argument("--port", type=int, default=5500, help="伺服器 port")
+_parser.add_argument("--mirror", help="異地備份資料夾；預設只有正式資料檔會寫到 iCloud Drive")
 ARGS = _parser.parse_args()
 
 # 本地 JSON 資料庫路徑
@@ -64,6 +67,9 @@ _startup_backup = backup_db("startup")
 if _startup_backup:
     print(f"已備份資料檔：{_startup_backup}")
 
+mirror = Mirror(DB_FILE, BACKUP_DIR, ARGS.mirror)
+mirror.startup()
+
 def read_db():
     try:
         with open(DB_FILE, 'r', encoding='utf-8') as f:
@@ -79,6 +85,7 @@ def write_db(data):
         with open(temp_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(temp_file, DB_FILE)
+        mirror.copy_today()
     except Exception as e:
         print("寫入資料庫失敗：", e)
 
@@ -120,6 +127,10 @@ class TimeTrackerAPIHandler(SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header('Location', '/Time%20Tracker/index.html')
             self.end_headers()
+            return
+
+        if path == '/api/backup-status':
+            self.send_json_response(200, mirror.status())
             return
 
         # API 讀取路由
@@ -172,6 +183,8 @@ class TimeTrackerAPIHandler(SimpleHTTPRequestHandler):
             db_data = read_db()
             for store, data in migration_data.items():
                 if isinstance(data, list):
+                    replaced = [item for item in db_data.get(store, []) if item not in data]
+                    mirror.record(store, 'migrate', replaced)
                     db_data[store] = data
             write_db(db_data)
             print("資料成功完成遷移！")
@@ -242,6 +255,8 @@ class TimeTrackerAPIHandler(SimpleHTTPRequestHandler):
             updated = False
             for idx, item in enumerate(items):
                 if isinstance(item, dict) and item.get(key_path) == key_val:
+                    if item != update_item:
+                        mirror.record(store_name, 'update', [item])
                     items[idx] = update_item
                     updated = True
                     break
@@ -281,6 +296,7 @@ class TimeTrackerAPIHandler(SimpleHTTPRequestHandler):
             
             # 過濾掉要刪除的資料
             new_items = [item for item in items if not (isinstance(item, dict) and item.get(key_path) == key_val)]
+            mirror.record(store_name, 'delete', [item for item in items if item not in new_items])
             db_data[store_name] = new_items
             write_db(db_data)
             self.send_json_response(200, {"success": True})

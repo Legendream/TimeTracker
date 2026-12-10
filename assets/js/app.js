@@ -105,6 +105,30 @@ const app = {
         minutesEl.value = totalMinutes % 60;
     },
 
+    // 異地備份失敗時在畫面上提醒（伺服器的輸出使用者看不到）
+    checkBackupStatus: async () => {
+        try {
+            const response = await fetch('/api/backup-status');
+            if (!response.ok) return;
+            const { error } = await response.json();
+            let notice = document.getElementById('backup-notice');
+            if (!error) {
+                if (notice) notice.remove();
+                return;
+            }
+            if (!notice) {
+                notice = document.createElement('div');
+                notice.id = 'backup-notice';
+                notice.className = 'backup-notice';
+                notice.setAttribute('role', 'alert');
+                document.body.appendChild(notice);
+            }
+            notice.textContent = error;
+        } catch (e) {
+            console.warn('無法取得備份狀態', e);
+        }
+    },
+
     currentDrilldownParams: null,
 
     openWbsDrilldown: async (params) => {
@@ -311,6 +335,8 @@ const app = {
             await Promise.race([dbInitPromise, timeoutPromise]);
 
             app.router.init();
+            app.checkBackupStatus();
+            setInterval(app.checkBackupStatus, 60000);
             if (app.views['dashboard'] && typeof app.views['dashboard'].bindModalEvents === 'function') {
                 app.views['dashboard'].bindModalEvents();
             }
