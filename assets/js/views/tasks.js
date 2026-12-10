@@ -334,6 +334,20 @@ app.views['tasks'] = {
         v._saving = false;
     },
 
+    // 既有卡的欄位改完就自動存，「儲存」只是讓正在打字的欄位送出（blur 觸發 change），再關面板
+    saveExisting: () => {
+        const v = app.views['tasks'];
+        if (!v.draft || v.isNew) return;
+        v.closePanel();
+        v.toast('已儲存');
+    },
+
+    // 新卡、既有卡共用的「存檔」入口
+    savePanel: () => {
+        const v = app.views['tasks'];
+        if (v.isNew) v.saveNew(); else v.saveExisting();
+    },
+
     // ---- 卡片連結：雙向，兩張卡的 links 都要改 ----
     linksOf: (t) => Array.isArray(t.links) ? t.links : [],
 
@@ -429,8 +443,9 @@ app.views['tasks'] = {
             `<span>建立</span><span>${created}</span>` + (t.doneAt ? `<span>完成</span><span>${t.doneAt}</span>` : '');
         $('task-panel-foot').innerHTML = v.isNew
             ? `<button type="button" class="btn btn-primary" id="tact-save">儲存</button><button type="button" class="btn btn-secondary" id="tact-cancel">取消</button>`
-            : `${t.column !== 'done' ? `<button type="button" class="btn btn-primary" id="tact-done">${Icons.render('check', { size: 15 })} 標記完成</button>` : ''}
+            : `<button type="button" class="btn btn-primary" id="tact-save-existing" title="Enter（標題欄）或 ⌘Enter">儲存</button>
                ${TaskRules.isStale(t) ? `<button type="button" class="btn btn-secondary" id="tact-keep">留在本週</button>` : ''}
+               ${t.column !== 'done' ? `<button type="button" class="btn btn-secondary" id="tact-done">${Icons.render('check', { size: 14 })} 標記完成</button>` : ''}
                <button type="button" class="btn btn-secondary" id="tact-copy" title="以這張卡為底開新卡">${Icons.render('copy', { size: 14 })} 複製</button>
                <button type="button" class="btn-danger-text" id="tact-del">${Icons.render('trash', { size: 14 })} 刪除</button>`;
     },
@@ -532,11 +547,18 @@ app.views['tasks'] = {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && $('task-panel').classList.contains('open') && !e.target.classList?.contains('quick-add')) v.closePanel();
         });
-        // 標題欄 Enter：新卡直接存檔；舊卡確認標題（不換行）
+        // 標題欄 Enter：存檔並關閉（不換行）
         $('tf-title').addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter' || e.shiftKey || v.isImeEnter(e)) return;
+            if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || v.isImeEnter(e)) return;
             e.preventDefault();
-            if (v.isNew) v.saveNew(); else e.target.blur();
+            v.savePanel();
+        });
+        // 面板內任何欄位按 ⌘Enter（Windows 為 Ctrl+Enter）：存檔並關閉；備註欄的一般 Enter 照常換行
+        $('task-panel').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || v.isImeEnter(e)) return;
+            if (e.target.id === 'tf-link-search') return;
+            e.preventDefault();
+            v.savePanel();
         });
         $('tf-title').addEventListener('change', (e) => {
             const val = e.target.value.trim();
@@ -579,6 +601,7 @@ app.views['tasks'] = {
             const t = v.draft;
             if (!t) return;
             if (id === 'tact-save') v.saveNew();
+            if (id === 'tact-save-existing') v.saveExisting();
             if (id === 'tact-copy') { v.closeLinkSearch(); v.openPanel(null, t); }
             if (id === 'tact-cancel') v.closePanel();
             if (id === 'tact-done') {
