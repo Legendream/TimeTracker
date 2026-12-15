@@ -94,6 +94,24 @@ def check(data, baseline=None):
             elif t_id not in (task_links[other] if isinstance(task_links[other], list) else []):
                 errors.append(f"{tid}：連到 {other}，但 {other} 沒有連回來")
 
+    # 3c. 待辦清單：物件陣列，每項有非空白 text 與布林 done
+    for t in data.get("tasks", []):
+        if "checklist" not in t or t["checklist"] is None:
+            continue
+        tid = f"tasks id={t.get('id')}"
+        cl = t["checklist"]
+        if not isinstance(cl, list):
+            errors.append(f"{tid}：checklist 應該是陣列")
+            continue
+        for idx, item in enumerate(cl):
+            if not isinstance(item, dict):
+                errors.append(f"{tid}：checklist[{idx}] 應該是物件")
+                continue
+            if not isinstance(item.get("text"), str) or not item["text"].strip():
+                errors.append(f"{tid}：checklist[{idx}] 缺少非空白 text")
+            if not isinstance(item.get("done"), bool):
+                errors.append(f"{tid}：checklist[{idx}] done 應該是布林值")
+
     # 4. 專案的簡稱、關鍵詞格式
     for p in projects:
         if "aliases" in p and not isinstance(p["aliases"], list):
