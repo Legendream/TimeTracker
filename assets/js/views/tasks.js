@@ -64,10 +64,16 @@ const TaskRules = {
         });
     },
 
+    checklistOf: (t) => Array.isArray(t?.checklist) ? t.checklist : [],
+    checklistProgress: (t) => {
+        const list = TaskRules.checklistOf(t);
+        return { done: list.filter(x => x.done).length, total: list.length };
+    },
+
     newTask: (fields) => ({
         title: '', area: 'work', projectId: null, stage: '', column: 'later', order: 0,
         columnChangedAt: new Date().toISOString(), startDate: '', dueDate: '', note: '',
-        source: 'manual', sourceRef: '', createdAt: new Date().toISOString(), doneAt: '', links: [],
+        source: 'manual', sourceRef: '', createdAt: new Date().toISOString(), doneAt: '', links: [], checklist: [],
         ...fields
     })
 };
@@ -83,6 +89,7 @@ app.views['tasks'] = {
     isNew: false,
     copyFrom: null,     // 複製模式：原卡標題，只用來顯示
     dragId: null,
+    clDragIdx: null,
     bound: false,
 
     init: async () => {
@@ -159,8 +166,13 @@ app.views['tasks'] = {
             const txt = `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
             due = `<span class="t-due ${cls}">${Icons.render('calendar', { size: 13 })} ${txt}${label ? ' · ' + label : ''}</span>`;
         }
+        const cl = TaskRules.checklistProgress(t);
+        const clBadge = cl.total
+            ? `<span class="t-cl-badge ${cl.done === cl.total ? 'all-done' : ''}" title="待辦清單 ${cl.done}/${cl.total}">${Icons.render('check-square', { size: 12 })} ${cl.done}/${cl.total}</span>`
+            : '';
         const nLinks = v.linksOf(t).filter(id => v.tasks.some(x => x.id === id)).length;
-        const icons = (t.note ? `<span title="有備註">${Icons.render('file-text', { size: 13 })}</span>` : '') +
+        const icons = clBadge +
+            (t.note ? `<span title="有備註">${Icons.render('file-text', { size: 13 })}</span>` : '') +
             (nLinks ? `<span title="${nLinks} 張相關卡片">${Icons.render('link', { size: 13 })}${nLinks}</span>` : '') +
             (['claude', 'antigravity'].includes(t.source) ? `<span title="AI 建議的任務">${Icons.render('sparkles', { size: 13 })}</span>` : '');
         const selected = v.draft && !v.isNew && v.draft.id === t.id;
@@ -284,12 +296,15 @@ app.views['tasks'] = {
         if (copyOf) {
             v.draft = TaskRules.newTask({
                 title: copyOf.title, note: copyOf.note || '', projectId: copyOf.projectId ?? null,
-                area: copyOf.area, column: copyOf.column === 'done' ? 'week' : copyOf.column
+                area: copyOf.area, column: copyOf.column === 'done' ? 'week' : copyOf.column,
+                checklist: TaskRules.checklistOf(copyOf).map(item => ({ text: item.text, done: false }))
             });
         } else {
             v.draft = v.isNew ? TaskRules.newTask({ area: v.defaultArea() }) : v.tasks.find(t => t.id === id);
         }
         if (!v.draft) return;
+        const clInput = document.getElementById('tf-cl-input');
+        if (clInput) clInput.value = '';
         v.render();
         v.fillPanel();
         document.getElementById('task-panel').classList.add('open');
@@ -306,6 +321,8 @@ app.views['tasks'] = {
         v.draft = null;
         v.isNew = false;
         v.copyFrom = null;
+        const clInput = document.getElementById('tf-cl-input');
+        if (clInput) clInput.value = '';
         v.closeLinkSearch();
         v.render();
     },
@@ -316,11 +333,17 @@ app.views['tasks'] = {
         const $ = (id) => document.getElementById(id);
         const t = v.draft;
         if (!t || !v.isNew || v._saving) return;
+        if (document.activeElement?.classList.contains('cl-edit-input')) document.activeElement.blur();
         t.title = $('tf-title').value.trim();
         if (!t.title) { v.toast('標題必填'); $('tf-title').focus(); return; }
         t.note = $('tf-note').value;
         t.startDate = $('tf-start').value;
         t.dueDate = $('tf-due').value;
+        const pendingCl = ($('tf-cl-input')?.value || '').trim();
+        if (pendingCl) {
+            t.checklist = [...TaskRules.checklistOf(t), { text: pendingCl, done: false }];
+            $('tf-cl-input').value = '';
+        }
         t.order = v.nextOrder(t.column);
         t.createdAt = new Date().toISOString();
         t.columnChangedAt = t.createdAt;
@@ -332,6 +355,146 @@ app.views['tasks'] = {
             v.closePanel();
         } catch (err) { v.toast('新增失敗'); }
         v._saving = false;
+    },
+
+    // 既有卡的欄位改完就自動存，「儲存」只是讓正在打字的欄位送出（blur 觸發 change），再關面板
+    saveExisting: async () => {
+        const v = app.views['tasks'];
+        if (!v.draft || v.isNew) return;
+        const pendingCl = (document.getElementById('tf-cl-input')?.value || '').trim();
+        if (pendingCl) await v.addChecklistItem(false);
+        v.closePanel();
+        v.toast('已儲存');
+    },
+
+    // 新卡、既有卡共用的「存檔」入口
+    savePanel: () => {
+        const v = app.views['tasks'];
+        if (v.isNew) v.saveNew(); else v.saveExisting();
+    },
+
+    // ---- 待辦清單（Checklist）：單一清單，陣列順序即顯示順序 ----
+    renderChecklist: () => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        const box = document.getElementById('tf-checklist');
+        const countEl = document.getElementById('tf-cl-count');
+        const progEl = document.getElementById('tf-cl-progress');
+        const fillEl = document.getElementById('tf-cl-progress-fill');
+        if (!t || !box) return;
+        const list = TaskRules.checklistOf(t);
+        const { done, total } = TaskRules.checklistProgress(t);
+        const allDone = total > 0 && done === total;
+        if (countEl) {
+            countEl.hidden = total === 0;
+            countEl.textContent = `${done} / ${total}`;
+            countEl.classList.toggle('all-done', allDone);
+        }
+        if (progEl && fillEl) {
+            progEl.hidden = total === 0;
+            fillEl.style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+            fillEl.classList.toggle('all-done', allDone);
+        }
+        box.innerHTML = list.map((item, idx) => `<div class="cl-item ${item.done ? 'done' : ''}" draggable="true" data-cl-idx="${idx}">
+                <span class="cl-drag" title="拖曳調整順序">${Icons.render('grip-vertical', { size: 14 })}</span>
+                <input type="checkbox" class="cl-check" data-cl-toggle="${idx}" ${item.done ? 'checked' : ''} aria-label="完成狀態">
+                <span class="cl-text" data-cl-edit="${idx}" title="點擊編輯">${Utils.escapeHtml(item.text)}</span>
+                <button type="button" class="cl-del" data-cl-del="${idx}" title="刪除項目">✕</button>
+            </div>`).join('');
+    },
+
+    commitChecklist: async () => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        if (!t) return;
+        v.renderChecklist();
+        if (v.isNew) return;
+        v.render();
+        try { await v.save(t); } catch (e) { v.toast('存檔失敗，請重新整理'); }
+    },
+
+    addChecklistItem: async (keepFocus = true) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        const input = document.getElementById('tf-cl-input');
+        if (!t || !input) return false;
+        const text = input.value.trim();
+        if (!text) return false;
+        t.checklist = [...TaskRules.checklistOf(t), { text, done: false }];
+        input.value = '';
+        await v.commitChecklist();
+        if (keepFocus) input.focus();
+        return true;
+    },
+
+    toggleChecklistItem: async (idx) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        if (!t) return;
+        const list = TaskRules.checklistOf(t).map(x => ({ ...x }));
+        if (!list[idx]) return;
+        list[idx].done = !list[idx].done;
+        t.checklist = list;
+        await v.commitChecklist();
+    },
+
+    deleteChecklistItem: async (idx) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        if (!t) return;
+        const list = TaskRules.checklistOf(t).filter((_, i) => i !== idx);
+        t.checklist = list;
+        await v.commitChecklist();
+    },
+
+    moveChecklistItem: async (fromIdx, targetPos) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        if (!t) return;
+        const list = TaskRules.checklistOf(t).map(x => ({ ...x }));
+        if (fromIdx < 0 || fromIdx >= list.length) return;
+        const insertAt = fromIdx < targetPos ? targetPos - 1 : targetPos;
+        if (insertAt === fromIdx || insertAt < 0 || insertAt >= list.length) return;
+        const [moved] = list.splice(fromIdx, 1);
+        list.splice(insertAt, 0, moved);
+        t.checklist = list;
+        await v.commitChecklist();
+    },
+
+    startEditChecklistItem: (idx, spanEl) => {
+        const v = app.views['tasks'];
+        const t = v.draft;
+        if (!t) return;
+        const list = TaskRules.checklistOf(t);
+        if (!list[idx]) return;
+        const row = spanEl.closest('.cl-item');
+        if (row) row.draggable = false;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'cl-edit-input';
+        input.value = list[idx].text;
+        spanEl.replaceWith(input);
+        input.focus();
+        input.select();
+        let finished = false;
+        const finish = async (cancel) => {
+            if (finished) return;
+            finished = true;
+            if (cancel) { v.renderChecklist(); return; }
+            const val = input.value.trim();
+            if (!val) { v.toast('項目不能空白，已還原'); v.renderChecklist(); return; }
+            if (val === list[idx].text) { v.renderChecklist(); return; }
+            const next = TaskRules.checklistOf(t).map((x, i) => i === idx ? { ...x, text: val } : { ...x });
+            t.checklist = next;
+            await v.commitChecklist();
+        };
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(true); return; }
+            if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !v.isImeEnter(e)) {
+                e.preventDefault(); e.stopPropagation(); finish(false);
+            }
+        });
+        input.addEventListener('blur', () => finish(false));
     },
 
     // ---- 卡片連結：雙向，兩張卡的 links 都要改 ----
@@ -420,6 +583,7 @@ app.views['tasks'] = {
         $('tf-area-hint').textContent = p ? `依專案類別自動帶入「${TaskRules.AREAS[TaskRules.areaFromProject(p)].name}」，可手動改` : '沒掛專案，請自己選';
         $('task-info-section').style.display = v.isNew ? 'none' : '';
         $('task-links-section').style.display = v.isNew ? 'none' : '';
+        v.renderChecklist();
         v.renderLinks();
         const created = t.createdAt ? TaskRules.isoDate(new Date(t.createdAt)) : '';
         const ref = t.sourceRef && /^https?:\/\//.test(t.sourceRef)
@@ -429,8 +593,9 @@ app.views['tasks'] = {
             `<span>建立</span><span>${created}</span>` + (t.doneAt ? `<span>完成</span><span>${t.doneAt}</span>` : '');
         $('task-panel-foot').innerHTML = v.isNew
             ? `<button type="button" class="btn btn-primary" id="tact-save">儲存</button><button type="button" class="btn btn-secondary" id="tact-cancel">取消</button>`
-            : `${t.column !== 'done' ? `<button type="button" class="btn btn-primary" id="tact-done">${Icons.render('check', { size: 15 })} 標記完成</button>` : ''}
+            : `<button type="button" class="btn btn-primary" id="tact-save-existing" title="Enter（標題欄）或 ⌘Enter">儲存</button>
                ${TaskRules.isStale(t) ? `<button type="button" class="btn btn-secondary" id="tact-keep">留在本週</button>` : ''}
+               ${t.column !== 'done' ? `<button type="button" class="btn btn-secondary" id="tact-done">${Icons.render('check', { size: 14 })} 標記完成</button>` : ''}
                <button type="button" class="btn btn-secondary" id="tact-copy" title="以這張卡為底開新卡">${Icons.render('copy', { size: 14 })} 複製</button>
                <button type="button" class="btn-danger-text" id="tact-del">${Icons.render('trash', { size: 14 })} 刪除</button>`;
     },
@@ -532,11 +697,18 @@ app.views['tasks'] = {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && $('task-panel').classList.contains('open') && !e.target.classList?.contains('quick-add')) v.closePanel();
         });
-        // 標題欄 Enter：新卡直接存檔；舊卡確認標題（不換行）
+        // 標題欄 Enter：存檔並關閉（不換行）
         $('tf-title').addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter' || e.shiftKey || v.isImeEnter(e)) return;
+            if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || v.isImeEnter(e)) return;
             e.preventDefault();
-            if (v.isNew) v.saveNew(); else e.target.blur();
+            v.savePanel();
+        });
+        // 面板內任何欄位按 ⌘Enter（Windows 為 Ctrl+Enter）：存檔並關閉；備註欄的一般 Enter 照常換行
+        $('task-panel').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || v.isImeEnter(e)) return;
+            if (e.target.id === 'tf-link-search') return;
+            e.preventDefault();
+            v.savePanel();
         });
         $('tf-title').addEventListener('change', (e) => {
             const val = e.target.value.trim();
@@ -564,6 +736,70 @@ app.views['tasks'] = {
         $('tf-start').addEventListener('change', (e) => v.commit('startDate', e.target.value));
         $('tf-due').addEventListener('change', (e) => v.commit('dueDate', e.target.value));
         $('tf-note').addEventListener('change', (e) => v.commit('note', e.target.value));
+
+        // 待辦清單（Checklist）
+        $('tf-cl-add').addEventListener('click', () => v.addChecklistItem(true));
+        $('tf-cl-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); e.target.value = ''; return; }
+            if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !v.isImeEnter(e)) {
+                e.preventDefault(); e.stopPropagation();
+                v.addChecklistItem(true);
+            }
+        });
+        $('tf-checklist').addEventListener('change', (e) => {
+            const cb = e.target.closest('[data-cl-toggle]');
+            if (cb) v.toggleChecklistItem(Number(cb.dataset.clToggle));
+        });
+        $('tf-checklist').addEventListener('click', (e) => {
+            const del = e.target.closest('[data-cl-del]');
+            if (del) { v.deleteChecklistItem(Number(del.dataset.clDel)); return; }
+            const edit = e.target.closest('[data-cl-edit]');
+            if (edit) { v.startEditChecklistItem(Number(edit.dataset.clEdit), edit); }
+        });
+        const clearClDrop = () => {
+            $('tf-checklist').querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+        };
+        $('tf-checklist').addEventListener('dragstart', (e) => {
+            const row = e.target.closest('.cl-item');
+            if (!row || row.querySelector('.cl-edit-input')) { e.preventDefault(); return; }
+            e.stopPropagation();
+            v.clDragIdx = Number(row.dataset.clIdx);
+            row.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(v.clDragIdx));
+        });
+        $('tf-checklist').addEventListener('dragover', (e) => {
+            if (v.clDragIdx == null) return;
+            const row = e.target.closest('.cl-item');
+            if (!row) return;
+            e.preventDefault();
+            e.stopPropagation();
+            clearClDrop();
+            const rect = row.getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            row.classList.add(after ? 'drop-after' : 'drop-before');
+        });
+        $('tf-checklist').addEventListener('drop', (e) => {
+            if (v.clDragIdx == null) return;
+            const row = e.target.closest('.cl-item');
+            if (!row) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const fromIdx = v.clDragIdx;
+            const rect = row.getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            const targetPos = Number(row.dataset.clIdx) + (after ? 1 : 0);
+            v.clDragIdx = null;
+            clearClDrop();
+            v.moveChecklistItem(fromIdx, targetPos);
+        });
+        $('tf-checklist').addEventListener('dragend', (e) => {
+            e.stopPropagation();
+            const row = e.target.closest('.cl-item');
+            if (row) row.classList.remove('dragging');
+            v.clDragIdx = null;
+            clearClDrop();
+        });
         $('tf-project').addEventListener('change', async (e) => {
             const p = v.proj(e.target.value);
             v.draft.projectId = p ? Number(p.id) : null;
@@ -579,6 +815,7 @@ app.views['tasks'] = {
             const t = v.draft;
             if (!t) return;
             if (id === 'tact-save') v.saveNew();
+            if (id === 'tact-save-existing') v.saveExisting();
             if (id === 'tact-copy') { v.closeLinkSearch(); v.openPanel(null, t); }
             if (id === 'tact-cancel') v.closePanel();
             if (id === 'tact-done') {
