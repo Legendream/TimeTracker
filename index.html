@@ -73,8 +73,13 @@
                     <button type="button" class="filter-chip" data-area-filter="personal"><span class="area-dot" style="background:var(--area-personal)"></span> 個人</button>
                     <button type="button" class="filter-chip" data-area-filter="home"><span class="area-dot" style="background:var(--area-home)"></span> 家裡</button>
                     <label class="filter-label">專案 <select id="task-filter-project"></select></label>
+                    <div class="board-mode-switch" id="task-mode-switch" role="tablist" aria-label="檢視模式">
+                        <button type="button" class="mode-tab active" data-task-mode="board" role="tab" aria-selected="true"><i data-icon="kanban" data-size="14"></i> 看板</button>
+                        <button type="button" class="mode-tab" data-task-mode="archive" role="tab" aria-selected="false"><i data-icon="archive" data-size="14"></i> 封存庫 <span class="mode-count" id="task-archive-count">0</span></button>
+                    </div>
                 </div>
                 <div class="board" id="task-board"></div>
+                <div class="task-archive" id="task-archive" hidden></div>
 
             </section>
 

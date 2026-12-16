@@ -13,7 +13,7 @@ const TaskRules = {
         { key: 'week', name: '本週', def: '決定要做，預計本週（週一到週日）開始，還沒動手' },
         { key: 'doing', name: '進行中', def: '已經動手，下一步在我，這週會繼續' },
         { key: 'waiting', name: '等待對方', def: '還沒結束，但下一步在別人手上' },
-        { key: 'done', name: '完成', def: '不需要任何人再動作（只顯示最近 14 天）', collapsible: true }
+        { key: 'done', name: '完成', def: '不需要任何人再動作（只顯示最近 7 天，超過自動歸入封存庫）', collapsible: true }
     ],
     AREAS: {
         work: { name: '接案', color: 'var(--area-work)' },
@@ -21,7 +21,7 @@ const TaskRules = {
         home: { name: '家裡', color: 'var(--area-home)' }
     },
     SOURCES: { manual: '手動新增', trello: 'Trello 搬家', claude: 'Claude 建議', antigravity: 'Antigravity 建議' },
-    DONE_DAYS: 14,
+    DONE_DAYS: 7,
 
     // 本機日期 YYYY-MM-DD
     isoDate: (d = new Date()) => {
@@ -43,6 +43,7 @@ const TaskRules = {
     // 「上週」標記：在本週欄，且最近一次換欄早於本週一 00:00
     isStale: (t) => t.column === 'week' && !!t.columnChangedAt && new Date(t.columnChangedAt) < TaskRules.thisMonday(),
     isRecentDone: (t) => t.column !== 'done' || !t.doneAt || TaskRules.daysUntil(t.doneAt) >= -TaskRules.DONE_DAYS,
+    isArchived: (t) => t.column === 'done' && !!t.doneAt && TaskRules.daysUntil(t.doneAt) < -TaskRules.DONE_DAYS,
 
     // 換欄：更新 column、columnChangedAt；進完成記完成日，離開完成清掉
     applyMove: (t, col) => {
@@ -82,7 +83,8 @@ app.views['tasks'] = {
     tasks: [],
     projects: [],
     collapsed: { someday: true, done: true },
-    showOlderDone: false,
+    viewMode: 'board',  // 'board' | 'archive'
+    archiveQuery: '',
     filterArea: 'all',
     filterProject: '',
     draft: null,        // 面板正在看的任務（新增時是尚未存檔的物件）
@@ -203,24 +205,143 @@ app.views['tasks'] = {
             `<span class="hero-chip"><span class="area-dot dot-blue"></span>本週與進行中 ${active} 張</span>`;
     },
 
+    renderArchiveList: () => {
+        const v = app.views['tasks'];
+        const listEl = document.getElementById('task-archive-list');
+        const countHint = document.getElementById('task-archive-hint');
+        if (!listEl) return;
+        const allArchived = TaskRules.sortCards(v.tasks.filter(t => TaskRules.isArchived(t) && v.visible(t)), 'done');
+        const q = v.archiveQuery.trim().toLowerCase();
+        const filtered = allArchived.filter(t => {
+            if (!q) return true;
+            const p = v.proj(t.projectId);
+            const pName = p ? (p.shortName || p.name || '') : '';
+            return (t.title || '').toLowerCase().includes(q) ||
+                (t.note || '').toLowerCase().includes(q) ||
+                pName.toLowerCase().includes(q);
+        });
+        if (countHint) {
+            countHint.textContent = q
+                ? `符合 ${filtered.length} / ${allArchived.length} 張（完成超過 ${TaskRules.DONE_DAYS} 天自動歸入）`
+                : `完成超過 ${TaskRules.DONE_DAYS} 天自動歸入封存（目前篩選共 ${allArchived.length} 張）`;
+        }
+        if (!filtered.length) {
+            listEl.innerHTML = `<div class="archive-empty">${allArchived.length ? '沒有符合搜尋條件的封存卡片' : `目前沒有已封存的卡片（完成超過 ${TaskRules.DONE_DAYS} 天會自動歸入這裡）`}</div>`;
+            return;
+        }
+        const curYear = String(TaskRules.today().getFullYear());
+        const groups = new Map();
+        for (const t of filtered) {
+            const [y, m] = (t.doneAt || '').split('-');
+            const label = y && m ? `${y} 年 ${Number(m)} 月` : '較早完成';
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(t);
+        }
+        listEl.innerHTML = [...groups.entries()].map(([month, items]) => `
+            <div class="archive-month">
+                <div class="archive-month-head">
+                    <span>${Utils.escapeHtml(month)}</span>
+                    <span class="archive-month-count">${items.length} 張</span>
+                </div>
+                <div class="archive-list">
+                    ${items.map(t => {
+                        const p = v.proj(t.projectId);
+                        const area = TaskRules.AREAS[t.area] || TaskRules.AREAS.personal;
+                        const cl = TaskRules.checklistProgress(t);
+                        const clBadge = cl.total
+                            ? `<span class="t-cl-badge ${cl.done === cl.total ? 'all-done' : ''}" title="待辦清單 ${cl.done}/${cl.total}">${Icons.render('check-square', { size: 12 })} ${cl.done}/${cl.total}</span>`
+                            : '';
+                        const nLinks = v.linksOf(t).filter(id => v.tasks.some(x => x.id === id)).length;
+                        const icons = clBadge +
+                            (t.note ? `<span title="有備註">${Icons.render('file-text', { size: 13 })}</span>` : '') +
+                            (nLinks ? `<span title="${nLinks} 張相關卡片">${Icons.render('link', { size: 13 })}${nLinks}</span>` : '') +
+                            (['claude', 'antigravity'].includes(t.source) ? `<span title="AI 建議的任務">${Icons.render('sparkles', { size: 13 })}</span>` : '');
+                        const selected = v.draft && !v.isNew && v.draft.id === t.id;
+                        const dateTxt = t.doneAt
+                            ? (t.doneAt.startsWith(curYear + '-') ? t.doneAt.slice(5).replace('-', '/') : t.doneAt.replace(/-/g, '/')) + ' 完成'
+                            : '';
+                        return `<div class="archive-row ${selected ? 'selected' : ''}" data-archive-id="${t.id}">
+                            <span class="archive-check" aria-hidden="true">${Icons.render('check', { size: 12 })}</span>
+                            <div class="archive-main">
+                                <div class="archive-title">${Utils.escapeHtml(t.title)}</div>
+                                <div class="archive-meta">
+                                    <span class="t-meta" data-area="${t.area in TaskRules.AREAS ? t.area : 'personal'}"><span class="area-dot" style="background:${area.color}"></span>${p ? Utils.escapeHtml(p.shortName || p.name) : area.name}</span>
+                                    ${icons ? `<span class="t-icons">${icons}</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="archive-right">
+                                <button type="button" class="archive-restore-btn" data-restore="${t.id}" title="移回「本週」欄">還原到看板</button>
+                                <span class="archive-date">${dateTxt}</span>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>
+        `).join('');
+    },
+
+    renderArchive: () => {
+        const v = app.views['tasks'];
+        const box = document.getElementById('task-archive');
+        if (!box) return;
+        if (!document.getElementById('task-archive-search')) {
+            box.innerHTML = `
+                <div class="archive-bar">
+                    <div class="archive-search-wrap">
+                        ${Icons.render('search', { size: 14 })}
+                        <input type="text" id="task-archive-search" class="archive-search-input" placeholder="搜尋封存卡片標題、專案或備註…">
+                    </div>
+                    <div class="archive-bar-right">
+                        <span class="archive-hint" id="task-archive-hint"></span>
+                        <button type="button" class="btn btn-secondary archive-back-btn" data-task-mode="board">${Icons.render('arrow-left', { size: 14 })} 返回看板</button>
+                    </div>
+                </div>
+                <div id="task-archive-list"></div>
+            `;
+            document.getElementById('task-archive-search').addEventListener('input', (e) => {
+                v.archiveQuery = e.target.value;
+                v.renderArchiveList();
+            });
+        }
+        const searchEl = document.getElementById('task-archive-search');
+        if (searchEl && document.activeElement !== searchEl) searchEl.value = v.archiveQuery;
+        v.renderArchiveList();
+    },
+
     render: () => {
         const v = app.views['tasks'];
         const board = document.getElementById('task-board');
+        const archive = document.getElementById('task-archive');
         if (!board) return;
         v.renderHero();
+
+        const archivedVisible = v.tasks.filter(t => TaskRules.isArchived(t) && v.visible(t));
+        const countEl = document.getElementById('task-archive-count');
+        if (countEl) countEl.textContent = String(archivedVisible.length);
+        document.querySelectorAll('#task-mode-switch [data-task-mode]').forEach(btn => {
+            const on = btn.dataset.taskMode === v.viewMode;
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        const isArchiveMode = v.viewMode === 'archive';
+        board.hidden = isArchiveMode;
+        if (archive) archive.hidden = !isArchiveMode;
+        if (isArchiveMode) {
+            v.renderArchive();
+            return;
+        }
+
         board.innerHTML = TaskRules.COLUMNS.map(c => {
             const all = TaskRules.sortCards(v.tasks.filter(t => t.column === c.key && v.visible(t)), c.key);
-            const shown = (c.key === 'done' && !v.showOlderDone) ? all.filter(TaskRules.isRecentDone) : all;
-            const older = all.length - all.filter(TaskRules.isRecentDone).length;
+            const shown = c.key === 'done' ? all.filter(TaskRules.isRecentDone) : all;
+            const older = c.key === 'done' ? all.length - shown.length : 0;
             if (c.collapsible && v.collapsed[c.key]) {
                 return `<section class="col collapsed" data-col="${c.key}" title="${c.def}（點一下展開）"><div class="col-head"><span>${c.name}</span><span class="count">${shown.length}</span></div></section>`;
             }
-            let olderLink = '';
-            if (c.key === 'done' && older) {
-                olderLink = v.showOlderDone
-                    ? `<a href="#" class="older-link" data-older="hide">只看最近 ${TaskRules.DONE_DAYS} 天</a>`
-                    : `<a href="#" class="older-link" data-older="show">另有 ${older} 張較早完成 →</a>`;
-            }
+            const olderLink = (c.key === 'done' && older)
+                ? `<a href="#" class="older-link" data-open-archive>${Icons.render('archive', { size: 13 })} 查看 ${older} 張已封存 →</a>`
+                : '';
             return `<section class="col" data-col="${c.key}">
                 <div class="col-head" title="${c.def}"><span>${c.name} <span class="count">${shown.length}</span></span>${c.collapsible ? `<button type="button" class="toggle" data-collapse="${c.key}" title="收合">‹</button>` : ''}</div>
                 <div class="col-body" data-col="${c.key}">${shown.map(v.cardHTML).join('') || '<div class="empty">沒有卡片</div>'}</div>
@@ -569,7 +690,7 @@ app.views['tasks'] = {
         if (!t) return;
         const $ = (id) => document.getElementById(id);
         $('tf-project').innerHTML = v.projectOptions(t.projectId);
-        $('task-panel-mode').textContent = v.copyFrom ? '複製成新卡' : v.isNew ? '新增任務' : TaskRules.columnName(t.column);
+        $('task-panel-mode').textContent = v.copyFrom ? '複製成新卡' : v.isNew ? '新增任務' : (TaskRules.isArchived(t) ? '完成（已封存）' : TaskRules.columnName(t.column));
         // 正在打字的欄位不覆蓋
         const setVal = (id, val) => { if (document.activeElement !== $(id)) $(id).value = val; };
         setVal('tf-title', t.title || '');
@@ -596,6 +717,7 @@ app.views['tasks'] = {
             : `<button type="button" class="btn btn-primary" id="tact-save-existing" title="Enter（標題欄）或 ⌘Enter">儲存</button>
                ${TaskRules.isStale(t) ? `<button type="button" class="btn btn-secondary" id="tact-keep">留在本週</button>` : ''}
                ${t.column !== 'done' ? `<button type="button" class="btn btn-secondary" id="tact-done">${Icons.render('check', { size: 14 })} 標記完成</button>` : ''}
+               ${TaskRules.isArchived(t) ? `<button type="button" class="btn btn-secondary" id="tact-restore">還原到本週</button>` : ''}
                <button type="button" class="btn btn-secondary" id="tact-copy" title="以這張卡為底開新卡">${Icons.render('copy', { size: 14 })} 複製</button>
                <button type="button" class="btn-danger-text" id="tact-del">${Icons.render('trash', { size: 14 })} 刪除</button>`;
     },
@@ -627,8 +749,14 @@ app.views['tasks'] = {
         $('tf-column').innerHTML = TaskRules.COLUMNS.map(c => `<option value="${c.key}">${c.name}</option>`).join('');
 
         view.addEventListener('click', (e) => {
-            const older = e.target.closest('[data-older]');
-            if (older) { e.preventDefault(); v.showOlderDone = older.dataset.older === 'show'; v.render(); return; }
+            const openArc = e.target.closest('[data-open-archive]');
+            if (openArc) { e.preventDefault(); v.viewMode = 'archive'; v.render(); return; }
+            const modeBtn = e.target.closest('[data-task-mode]');
+            if (modeBtn) { v.viewMode = modeBtn.dataset.taskMode; v.render(); return; }
+            const restoreBtn = e.target.closest('[data-restore]');
+            if (restoreBtn) { e.stopPropagation(); v.moveCard(Number(restoreBtn.dataset.restore), 'week'); return; }
+            const arcRow = e.target.closest('[data-archive-id]');
+            if (arcRow) { v.openPanel(Number(arcRow.dataset.archiveId)); return; }
             const coll = e.target.closest('.col.collapsed');
             if (coll) { v.collapsed[coll.dataset.col] = false; v.render(); return; }
             const tg = e.target.closest('[data-collapse]');
@@ -821,6 +949,10 @@ app.views['tasks'] = {
             if (id === 'tact-done') {
                 await v.commit('column', 'done');
                 v.collapsed.done = false;
+                v.closePanel();
+            }
+            if (id === 'tact-restore') {
+                await v.commit('column', 'week');
                 v.closePanel();
             }
             if (id === 'tact-keep') {
