@@ -1,6 +1,6 @@
 # WorkTime Pro（Time Tracker）
 
-本機自用的工時、專案、任務管理工具。Python `server.py` 提供靜態檔與 `/api/store`，前端是原生 JS，資料在 `~/Documents/TimeTrackerData.json`。
+本機自用的工時、專案、任務管理工具。Python `server.py` 提供靜態檔與 `/api/store`，前端是原生 JS，資料在 `~/Documents/TimeTracker/`（正式資料、備份、歷史檔、測試複本都收在這個資料夾，不在專案裡）。
 
 ## 改程式前
 
@@ -11,12 +11,12 @@
 ## 測試
 
 - 不在正式資料上測。複製一份資料檔，另開 port：
-  `python3 server.py --data ~/Documents/TimeTrackerTest/TimeTrackerData.json --port 5501`
+  `python3 server.py --data ~/Documents/TimeTracker/test/TimeTrackerData.json --port 5501`
 - 注意：雙擊 `WorkTime.command` 會關掉所有 `server.py` 程序，包含測試用的那個
 
 ## 開 PR 前
 
-1. 在測試資料上跑 `python3 -I scripts/check_data.py --data ~/Documents/TimeTrackerTest/TimeTrackerData.json`，要全部通過
+1. 在測試資料上跑 `python3 -I scripts/check_data.py --data ~/Documents/TimeTracker/test/TimeTrackerData.json`，要全部通過
 2. 其他頁面（當日計時、專案管理、財務營收、匯出報表）打開看一遍，console 沒有錯誤
 3. PR 說明附驗收 checklist 與逐條結果
 
