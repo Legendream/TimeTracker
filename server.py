@@ -54,6 +54,7 @@ def init_db():
         legacy = os.path.abspath(os.path.expanduser(LEGACY_DB))
         if DB_FILE == os.path.abspath(os.path.expanduser(DEFAULT_DB)) and os.path.exists(legacy):
             sys.exit(f"找不到 {DB_FILE}，但舊位置 {legacy} 還有資料。請先把資料搬進新資料夾，不建立空白資料庫。")
+        os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
         default_data = {
             "projects": [],
             "entries": [],
