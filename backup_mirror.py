@@ -7,7 +7,9 @@ import os
 import shutil
 from datetime import datetime
 
-DEFAULT_DB = "~/Documents/TimeTrackerData.json"
+DEFAULT_DB = "~/Documents/TimeTracker/TimeTrackerData.json"
+# 搬進 TimeTracker/ 資料夾之前的舊位置。只用來擋住「新位置沒資料卻悄悄建空庫」的情況
+LEGACY_DB = "~/Documents/TimeTrackerData.json"
 ICLOUD_ROOT = "~/Library/Mobile Documents/com~apple~CloudDocs"
 MIRROR_NAME = "WorkTime備份"
 HISTORY_NAME = "TimeTrackerHistory.jsonl"

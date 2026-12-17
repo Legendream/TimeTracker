@@ -8,7 +8,7 @@
 ## 🌟 核心理念與特色
 
 - 🛡️ **100% 隱私與資料本地化（Local-First）**  
-  所有專案、工時明細與財務紀錄皆儲存在您本機的 `~/Documents/TimeTrackerData.json`。零雲端上傳、不依賴外部資料庫、零連網 API 額度消耗，即便在無網路環境下也能順暢使用。
+  所有專案、工時明細與財務紀錄皆儲存在您本機的 `~/Documents/TimeTracker/TimeTrackerData.json`。不依賴外部資料庫、零連網 API 額度消耗，即便在無網路環境下也能順暢使用。有 iCloud Drive 時，每天的資料副本會多複製一份到 iCloud（見「資料備份與安全性」）。
 - ⏱️ **流暢計時與智慧工作分類（Smart Taxonomy）**  
   支援即時碼錶打卡、手動補登工時，並內建智能關鍵字辨識（如研究、訪談、文案、會議、開發等），自動歸類工作性質與專案 WBS 子項目。
 - 💼 **雙軌計費模式（Dual Billing Engine）**  
@@ -141,7 +141,7 @@ Time Tracker/
 
 - **前端**：Vanilla HTML5 + Modern CSS + Native JavaScript (ES6+)。
 - **後端**：Python 3 原生 `http.server`，提供原子寫入（Atomic File Replacement）機制的 RESTful 本地 API。
-- **資料庫**：儲存於本機 `~/Documents/TimeTrackerData.json`，格式純粹透明、隨時可備份或移轉。
+- **資料庫**：儲存於本機 `~/Documents/TimeTracker/TimeTrackerData.json`，格式純粹透明、隨時可備份或移轉。
 
 ---
 
@@ -169,7 +169,7 @@ Time Tracker/
      啟動後開啟瀏覽器訪問：`http://127.0.0.1:5500/Time%20Tracker/index.html`。
 
 3. **初次使用**：
-   - 系統會自動在您的使用者家目錄 `~/Documents/TimeTrackerData.json` 建立空白資料庫。
+   - 系統會自動在您的使用者家目錄 `~/Documents/TimeTracker/TimeTrackerData.json` 建立空白資料庫（資料夾不存在時會一併建立）。
    - 前往「專案管理」新增您的第一個專案，即可開始打卡計時！
 
 ---
@@ -177,9 +177,9 @@ Time Tracker/
 ## 💾 資料備份與安全性（Backup & Privacy）
 
 - **自動備份**：有 iCloud Drive 時，每天的資料副本與刪改紀錄會寫到 `WorkTime備份/`。
-- **備份資料**：只需複製本機的 `~/Documents/TimeTrackerData.json` 即可完成完整備份。
-- **還原資料**：將備份的 JSON 檔案放回 `~/Documents/` 並重新開啟網頁即可。
-- **隱私聲明**：本工具不包含任何遠端追蹤碼（Telemetry）、分析工具（Analytics）或外部 API 呼叫，您的工時與財務數字永遠只留在您的硬碟中。
+- **備份資料**：只需複製本機的 `~/Documents/TimeTracker/TimeTrackerData.json` 即可完成完整備份。
+- **還原資料**：將備份的 JSON 檔案放回 `~/Documents/TimeTracker/` 並重新開啟網頁即可。
+- **隱私聲明**：本工具不包含任何遠端追蹤碼（Telemetry）、分析工具（Analytics）或外部 API 呼叫，資料檔只存在您的硬碟；唯一會離開這台電腦的，是有 iCloud Drive 時的每日備份副本。
 
 ---
 

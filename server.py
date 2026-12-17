@@ -7,7 +7,7 @@ import urllib.parse
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, HTTPServer
 
-from backup_mirror import Mirror
+from backup_mirror import Mirror, DEFAULT_DB, LEGACY_DB
 
 # 設定工作目錄為專案的父目錄，確保靜態檔案的網址路徑維持 /Time%20Tracker/index.html
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +16,7 @@ os.chdir(PARENT_DIR)
 
 # 啟動參數：測試時用 --data 指向複製出來的資料檔、--port 換另一個 port，正式資料檔就不會被碰到
 _parser = argparse.ArgumentParser(description="WorkTime Pro 本地伺服器")
-_parser.add_argument("--data", default="~/Documents/TimeTrackerData.json", help="資料檔路徑")
+_parser.add_argument("--data", default=DEFAULT_DB, help="資料檔路徑")
 _parser.add_argument("--port", type=int, default=5500, help="伺服器 port")
 _parser.add_argument("--mirror", help="異地備份資料夾；預設只有正式資料檔會寫到 iCloud Drive")
 ARGS = _parser.parse_args()
@@ -50,6 +50,11 @@ def backup_db(reason="startup"):
 # 初始化空白資料庫
 def init_db():
     if not os.path.exists(DB_FILE):
+        # 正式資料檔的新位置還沒有資料，但舊位置還有：多半是還沒搬家，不能悄悄建一份空資料庫
+        legacy = os.path.abspath(os.path.expanduser(LEGACY_DB))
+        if DB_FILE == os.path.abspath(os.path.expanduser(DEFAULT_DB)) and os.path.exists(legacy):
+            sys.exit(f"找不到 {DB_FILE}，但舊位置 {legacy} 還有資料。請先把資料搬進新資料夾，不建立空白資料庫。")
+        os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
         default_data = {
             "projects": [],
             "entries": [],
