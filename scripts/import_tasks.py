@@ -8,7 +8,7 @@
     # 確認後寫入；寫入前會先備份資料檔
     python3 -I scripts/import_tasks.py docs/local/trello_import.json --apply
     # 測試環境
-    python3 -I scripts/import_tasks.py 匯入檔.json --port 5501 --data ~/Documents/TimeTrackerTest/TimeTrackerData.json --apply
+    python3 -I scripts/import_tasks.py 匯入檔.json --port 5501 --data ~/Documents/TimeTracker/test/TimeTrackerData.json --apply
 
 匯入檔格式：
     {
@@ -57,7 +57,7 @@ def main():
     ap = argparse.ArgumentParser(description="匯入任務與專案簡稱（預設只預覽）")
     ap.add_argument("file")
     ap.add_argument("--port", type=int, default=5500)
-    ap.add_argument("--data", default="~/Documents/TimeTrackerData.json", help="資料檔路徑，寫入前備份用")
+    ap.add_argument("--data", default="~/Documents/TimeTracker/TimeTrackerData.json", help="資料檔路徑，寫入前備份用")
     ap.add_argument("--apply", action="store_true", help="真的寫入")
     args = ap.parse_args()
 

@@ -130,7 +130,7 @@ def check(data, baseline=None):
 
 def main():
     ap = argparse.ArgumentParser(description="WorkTime Pro 資料檢查（只讀）")
-    ap.add_argument("--data", default="~/Documents/TimeTrackerData.json")
+    ap.add_argument("--data", default="~/Documents/TimeTracker/TimeTrackerData.json")
     ap.add_argument("--baseline", help="比對筆數用的備份檔；不給就用最新一份自動備份")
     ap.add_argument("--no-baseline", action="store_true", help="不比對筆數")
     args = ap.parse_args()
