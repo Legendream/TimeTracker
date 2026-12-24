@@ -568,39 +568,32 @@ app.views['annual-goals'] = {
         }
 
         // 3. Calculate Capacity & Proposal Strategy
-        const commercialProjects = app.views['annual-goals'].allProjects.filter(p => p.category === 'commercial');
-        const commercialProjIds = new Set(commercialProjects.map(p => p.id));
-
-        const commercialRevenue = app.views['annual-goals'].allRevenue
-            .filter(r => commercialProjIds.has(Number(r.projectId)))
-            .reduce((sum, r) => sum + Number(r.amount || 0), 0);
-
-        const commercialHours = app.views['annual-goals'].allEntries
-            .filter(e => commercialProjIds.has(Number(e.projectId)))
-            .reduce((sum, e) => sum + Number(e.hours || 0), 0);
-
-        const allHoursTotal = app.views['annual-goals'].allEntries.reduce((sum, e) => sum + Number(e.hours || 0), 0);
-        const avgCommercialRate = commercialHours > 0 && commercialRevenue > 0
-            ? Math.round(commercialRevenue / commercialHours)
-            : (totalRevenue > 0 && allHoursTotal > 0 ? Math.round(totalRevenue / allHoursTotal) : 1000);
+        const paidRate = Utils.calcPaidRate(
+            app.views['annual-goals'].allProjects,
+            app.views['annual-goals'].allEntries,
+            app.views['annual-goals'].allRevenue
+        );
 
         const strategyEl = document.getElementById('capacity-strategy-content');
         if (strategyEl) {
-            if (goalAmount > 0) {
-                const requiredTotalHours = Math.round(goalAmount / avgCommercialRate);
-                const remainingHours = Math.round(gap / avgCommercialRate);
-                const weeklyHours = (requiredTotalHours / 50).toFixed(1);
-
-                strategyEl.innerHTML = `
-                    • 平均商業實質時薪：<strong style="color: var(--accent-primary);">$${avgCommercialRate.toLocaleString()}/h</strong><br>
-                    • 達標需投入商業工時：<strong>${requiredTotalHours} 小時</strong>（全年平均每週約 <strong>${weeklyHours} 小時</strong>）<br>
-                    • 目前目標尚差 <strong>$${gap.toLocaleString()}</strong>（約需再交付 <strong>${remainingHours} 小時</strong> 商業委託工時）<br>
-                    <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-top: 4px;">📌 <strong>策略提示</strong>：每週維持約 ${weeklyHours}h 的商業專案交付，其餘時間可完整保留給案源開拓、公益陪伴與寫作進修！</span>
-                `;
+            if (!paidRate) {
+                strategyEl.innerHTML = '還沒有「有收款也有工時」的商業委託專案，登記收款後就會算出平均時薪。';
             } else {
-                strategyEl.innerHTML = `
-                    目前平均商業實質時薪為 <strong style="color: var(--accent-primary);">$${avgCommercialRate.toLocaleString()}/h</strong>。請設定年度目標金額以取得精準的工時產能與每週時數換算！
+                const rateHtml = `
+                    • 平均時薪（有收款的專案）：<strong style="color: var(--accent-primary);">$${Math.round(paidRate.rate).toLocaleString()}/h</strong><br>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">${paidRate.projectCount} 個商業委託專案，收款 $${paidRate.revenue.toLocaleString()} ÷ ${paidRate.hours.toFixed(1)} 小時</span><br>
                 `;
+                if (goalAmount > 0) {
+                    const requiredHours = goalAmount / paidRate.rate;
+                    const weeklyHours = (requiredHours / 50).toFixed(1);
+                    strategyEl.innerHTML = `${rateHtml}
+                        • 達標需投入有收款的工時：<strong>${Math.round(requiredHours)} 小時</strong>（全年平均每週約 <strong>${weeklyHours} 小時</strong>）<br>
+                        • 目前目標尚差 <strong>$${gap.toLocaleString()}</strong>（約需再交付 <strong>${Math.round(gap / paidRate.rate)} 小時</strong> 有收款的工時）<br>
+                        <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-top: 4px;">📌 <strong>策略提示</strong>：每週維持約 ${weeklyHours}h 有收款的專案交付，其餘時間可完整保留給案源開拓、公益陪伴與寫作進修！</span>
+                    `;
+                } else {
+                    strategyEl.innerHTML = `${rateHtml}設定年度目標金額後，會換算達標需要的工時。`;
+                }
             }
         }
     },
