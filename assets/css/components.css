@@ -852,6 +852,64 @@ textarea:focus {
     color: var(--text-primary);
 }
 
+/* 結案封存提醒 */
+.archive-pending-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: 2px 8px;
+    border: none;
+    border-radius: var(--radius-full);
+    background: var(--p-yellow-bg);
+    color: var(--p-yellow-fg);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.archive-pending-badge:hover {
+    box-shadow: 0 0 0 1px var(--p-yellow);
+}
+
+.archive-reminder-card {
+    max-width: 480px;
+}
+
+.archive-reminder-card h3 {
+    margin-bottom: var(--space-sm);
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
+}
+
+.archive-reminder-card p {
+    margin-bottom: var(--space-sm);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.archive-reminder-card input {
+    width: 100%;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font: inherit;
+}
+
+.archive-reminder-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+.archive-reminder-actions [hidden] {
+    display: none;
+}
+
 /* Interactive Pipeline Tabs (Unified Plan A) */
 .pipeline-tab-btn {
     display: inline-flex;

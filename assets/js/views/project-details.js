@@ -313,7 +313,7 @@ app.views['project-details'] = {
                 const filteredProjects = projects.filter(p => p.status !== 'closed' || p.id === Number(projectId));
 
                 projectSelect.innerHTML = filteredProjects.map(p => `
-                    <option value="${p.id}">${p.status === 'closed' ? `[已結案/封存] ${p.name}` : p.name}</option>
+                    <option value="${p.id}">${p.status === 'closed' ? `[已結案] ${p.name}` : p.name}</option>
                 `).join('');
                 projectSelect.value = projectId;
             } catch (err) {
@@ -526,6 +526,7 @@ app.views['project-details'] = {
                             <option value="paid" ${project.status === 'paid' ? 'selected' : ''}>已收齊</option>
                             <option value="closed" ${project.status === 'closed' ? 'selected' : ''}>已結案</option>
                         </select>
+                        ${ArchiveReminder.renderBadge(project)}
 
                         <button type="button" class="btn btn-primary" id="details-btn-log-time" style="padding: 4px 10px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="直接為此專案補登工時">
                             ${Icons.render('plus', { size: 12 })} 補登工時
@@ -649,12 +650,16 @@ app.views['project-details'] = {
             const quickStatusSel = document.getElementById('details-quick-status');
             if (quickStatusSel) {
                 quickStatusSel.onchange = async (e) => {
-                    project.status = e.target.value;
+                    const justClosed = ArchiveReminder.applyStatus(project, e.target.value);
                     await db.put('projects', project);
                     await app.views['project-details'].loadProjectDetails(projectId);
                     if (app.views['dashboard'].renderProjects) app.views['dashboard'].renderProjects();
+                    if (justClosed) ArchiveReminder.open(project, true);
                 };
             }
+
+            const archiveBadge = infoDisplay.querySelector('.archive-pending-badge');
+            if (archiveBadge) archiveBadge.onclick = () => ArchiveReminder.openById(Number(projectId));
 
             const editFullBtn = document.getElementById('details-btn-edit-full');
             if (editFullBtn) {
@@ -1297,7 +1302,7 @@ app.views['project-details'] = {
 
                 projectSelect.innerHTML = '<option value="">請選擇專案...</option>' + 
                     filteredProjects.map(p => `
-                        <option value="${p.id}">${p.status === 'closed' ? `[已結案/封存] ${p.name}` : p.name}</option>
+                        <option value="${p.id}">${p.status === 'closed' ? `[已結案] ${p.name}` : p.name}</option>
                     `).join('');
                 projectSelect.value = entry.projectId;
             }

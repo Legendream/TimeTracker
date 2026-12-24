@@ -673,14 +673,14 @@ app.views['tasks'] = {
         document.getElementById('tf-link-add').hidden = false;
     },
 
-    // 專案下拉沿用計時頁：只列未結案專案，加上這張卡目前掛的；已結案的標「[已結案/封存]」
+    // 專案下拉沿用計時頁：只列未結案專案，加上這張卡目前掛的；已結案的標「[已結案]」
     projectOptions: (currentId) => {
         const v = app.views['tasks'];
         const list = v.projects.filter(p => p.status !== 'closed' || Number(p.id) === Number(currentId));
         const groups = [...new Set(list.map(p => p.client || '未指定客戶'))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
         return '<option value="">（不掛專案）</option>' + groups.map(g =>
             `<optgroup label="${Utils.escapeHtml(g)}">${list.filter(p => (p.client || '未指定客戶') === g).map(p =>
-                `<option value="${p.id}">${p.status === 'closed' ? '[已結案/封存] ' : ''}${Utils.escapeHtml(p.name)}</option>`).join('')}</optgroup>`
+                `<option value="${p.id}">${p.status === 'closed' ? '[已結案] ' : ''}${Utils.escapeHtml(p.name)}</option>`).join('')}</optgroup>`
         ).join('');
     },
 

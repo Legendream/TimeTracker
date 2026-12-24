@@ -112,6 +112,7 @@ app.views['dashboard'] = {
                 const confirmBtn = e.target.closest('.btn-confirm-delete');
                 const cancelBtn = e.target.closest('.btn-cancel-delete');
                 const closeBtn = e.target.closest('.btn-close-project');
+                const archiveBadge = e.target.closest('.archive-pending-badge');
                 const projectCard = e.target.closest('.project-card');
 
                 // Handle Delete Request
@@ -151,6 +152,12 @@ app.views['dashboard'] = {
                     e.stopPropagation();
                     const id = Number(closeBtn.dataset.id);
                     if (!isNaN(id)) app.views['dashboard'].executeCloseProject(id);
+                }
+                // Handle Archive Badge
+                else if (archiveBadge) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ArchiveReminder.openById(Number(archiveBadge.dataset.id));
                 }
                 // Handle Navigation (Card Click)
                 else if (projectCard) {
@@ -720,6 +727,7 @@ app.views['dashboard'] = {
 
         try {
             let savedPid = null;
+            let closedProject = null;
             if (app.views['dashboard'].editingId) {
                 const pid = app.views['dashboard'].editingId;
                 savedPid = pid;
@@ -727,7 +735,12 @@ app.views['dashboard'] = {
                 projectData.id = pid;
                 projectData.createdAt = existing ? existing.createdAt : new Date().toISOString();
                 // 保留表單上沒有的欄位（例如 invoiceDir），只覆蓋表單有的欄位
-                await db.put('projects', { ...(existing || {}), ...projectData });
+                const merged = { ...(existing || {}), ...projectData };
+                if (existing) {
+                    merged.status = existing.status;
+                    if (ArchiveReminder.applyStatus(merged, status)) closedProject = merged;
+                }
+                await db.put('projects', merged);
             } else {
                 savedPid = await db.add('projects', projectData);
             }
@@ -748,6 +761,8 @@ app.views['dashboard'] = {
             if (savedPid && app.views['project-details'] && app.views['project-details'].currentProjectId === savedPid) {
                 await app.views['project-details'].loadProjectDetails(savedPid);
             }
+
+            if (closedProject) ArchiveReminder.open(closedProject, true);
         } catch (err) {
             console.error('Error saving project:', err);
             alert('儲存失敗');
@@ -843,7 +858,7 @@ app.views['dashboard'] = {
                 if (projectEntries.length > 0) blockMsg += `• 工時紀錄 ${projectEntries.length} 筆（合計 ${totalHours.toFixed(1)} 小時）\n`;
                 if (projectRevenues.length > 0) blockMsg += `• 收款紀錄 ${projectRevenues.length} 筆（合計 $${totalAmount.toLocaleString()} 元）\n`;
                 if (projectTasks.length > 0) blockMsg += `• 任務 ${projectTasks.length} 張\n`;
-                blockMsg += `\n專案做完請改用「結案／封存」，資料會保留，復盤統計不受影響。`;
+                blockMsg += `\n專案做完請改用「結案」，資料會保留，復盤統計不受影響。`;
                 alert(blockMsg);
                 return;
             }
@@ -892,10 +907,11 @@ app.views['dashboard'] = {
             if (!project) return;
 
             const isClosed = project.status === 'closed';
-            project.status = isClosed ? 'active' : 'closed';
+            const justClosed = ArchiveReminder.applyStatus(project, isClosed ? 'active' : 'closed');
 
             await db.put('projects', project);
             await app.views['dashboard'].renderProjects();
+            if (justClosed) ArchiveReminder.open(project, true);
         } catch (e) {
             console.error("Close project error", e);
         }
@@ -1093,7 +1109,7 @@ app.views['dashboard'] = {
                 } else {
                     actionsHtml = `
                           <button type="button" class="btn-edit" data-id="${p.id}" style="border:none; background:none; cursor:pointer; color: var(--text-secondary); padding: 4px;" title="編輯專案">${Icons.render('edit', { size: 15 })}</button>
-                          <button type="button" class="btn-close-project" data-id="${p.id}" style="border:none; background:none; cursor:pointer; color: var(--text-secondary); padding: 4px;" title="${isClosed ? '重新開啟' : '結案/封存'}">${isClosed ? Icons.render('link', { size: 15 }) : Icons.render('check-circle', { size: 15 })}</button>
+                          <button type="button" class="btn-close-project" data-id="${p.id}" style="border:none; background:none; cursor:pointer; color: var(--text-secondary); padding: 4px;" title="${isClosed ? '重新開啟' : '結案'}">${isClosed ? Icons.render('link', { size: 15 }) : Icons.render('check-circle', { size: 15 })}</button>
                           <button type="button" class="btn-delete" data-id="${p.id}" style="border:none; background:none; cursor:pointer; color: var(--text-muted); padding: 4px;" title="刪除專案">${Icons.render('trash', { size: 15 })}</button>
                      `;
                 }
@@ -1133,6 +1149,7 @@ app.views['dashboard'] = {
                      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
                          <span style="background: ${item.catInfo.color}; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600;">${item.catInfo.label}</span>
                          <span style="background: ${item.statusInfo.bg}; color: ${item.statusInfo.color}; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 700;"><span class="status-indicator-dot" style="background-color: ${item.statusInfo.color};"></span>${item.statusInfo.label}</span>
+                         ${ArchiveReminder.renderBadge(p)}
                          <span style="background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.2); padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600;">${item.isHourly ? `計時 ($${item.hourlyRate}/h)` : '固定金額'}</span>
                          ${(p.types || []).map(t => `<span style="background: rgba(var(--accent-rgb), 0.08); color: var(--accent-primary); padding: 2px 6px; border-radius: 8px; font-size: 0.72rem;">${t}</span>`).join('')}
                      </div>
