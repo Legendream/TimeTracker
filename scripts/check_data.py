@@ -20,6 +20,7 @@ import sys
 COLUMNS = {"someday", "later", "month", "week", "doing", "waiting", "done"}
 AREAS = {"work", "personal", "home"}
 SOURCES = {"manual", "claude", "antigravity", "trello"}
+ARCHIVE_STATUSES = {"pending", "archived", "skipped"}
 LEGACY_STORES = ["projects", "entries", "settings", "annualGoals", "manualRevenue"]
 
 
@@ -116,6 +117,11 @@ def check(data, baseline=None):
     for p in projects:
         if "aliases" in p and not isinstance(p["aliases"], list):
             errors.append(f"projects id={p.get('id')}：aliases 應該是字串陣列")
+        if "archiveStatus" in p:
+            if p["archiveStatus"] not in ARCHIVE_STATUSES:
+                errors.append(f"projects id={p.get('id')}：archiveStatus 值 {p['archiveStatus']!r} 不正確")
+            if p.get("status") != "closed":
+                errors.append(f"projects id={p.get('id')}：不是已結案，卻有 archiveStatus")
 
     # 5. 既有 5 個 store 筆數不能比基準少
     if baseline is not None:

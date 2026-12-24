@@ -252,7 +252,7 @@ app.views['timer'] = {
                 const filteredProjects = projects.filter(p => p.status !== 'closed' || p.id === Number(projectId));
 
                 projectSelect.innerHTML = filteredProjects.map(p => `
-                    <option value="${p.id}">${p.status === 'closed' ? `[已結案/封存] ${p.name}` : p.name}</option>
+                    <option value="${p.id}">${p.status === 'closed' ? `[已結案] ${p.name}` : p.name}</option>
                 `).join('');
                 projectSelect.value = projectId;
             } catch (err) {
@@ -621,7 +621,7 @@ app.views['timer'] = {
 
                 projectSelect.innerHTML = '<option value="">請選擇專案...</option>' + 
                     filteredProjects.map(p => `
-                        <option value="${p.id}">${p.status === 'closed' ? `[已結案/封存] ${p.name}` : p.name}</option>
+                        <option value="${p.id}">${p.status === 'closed' ? `[已結案] ${p.name}` : p.name}</option>
                     `).join('');
                 projectSelect.value = entry.projectId;
             }
