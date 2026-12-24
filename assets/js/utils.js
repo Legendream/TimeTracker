@@ -386,6 +386,28 @@ const Utils = {
     },
 
     /**
+     * 平均時薪：只算有收款也有工時的商業委託專案，總收款 ÷ 總工時（全部年份累計）。
+     * 沒有符合的專案時回傳 null。
+     */
+    calcPaidRate: (projects, entries, revenues) => {
+        const sumByProject = (items, field) => items.reduce((map, x) => {
+            const pid = Number(x.projectId);
+            map[pid] = (map[pid] || 0) + Number(x[field] || 0);
+            return map;
+        }, {});
+        const hoursMap = sumByProject(entries, 'hours');
+        const revenueMap = sumByProject(revenues, 'amount');
+
+        const paid = projects.filter(p => Utils.getCategoryInfo(p.category).key === 'commercial'
+            && revenueMap[p.id] > 0 && hoursMap[p.id] > 0);
+        if (paid.length === 0) return null;
+
+        const revenue = paid.reduce((sum, p) => sum + revenueMap[p.id], 0);
+        const hours = paid.reduce((sum, p) => sum + hoursMap[p.id], 0);
+        return { rate: revenue / hours, revenue, hours, projectCount: paid.length };
+    },
+
+    /**
      * 計算單一專案的標準統計數據 (工時、產值、已收、尾款、實質時薪)
      */
     calcProjectStats: (project, entries = [], revenues = [], defaultRate = Utils.DEFAULT_HOURLY_RATE) => {
