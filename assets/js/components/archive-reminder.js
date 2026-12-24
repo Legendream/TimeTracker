@@ -11,7 +11,7 @@ const ArchiveReminder = {
      * 回傳 true 代表剛結案，存檔後要跳提醒。
      */
     applyStatus: (project, newStatus) => {
-        const justClosed = Boolean(project.status) && project.status !== 'closed' && newStatus === 'closed';
+        const justClosed = project.status !== 'closed' && newStatus === 'closed';
         project.status = newStatus;
         if (justClosed) project.archiveStatus = 'pending';
         else if (newStatus !== 'closed') delete project.archiveStatus;
