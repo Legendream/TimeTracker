@@ -1440,7 +1440,31 @@ textarea:focus {
 .p-field { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--text-secondary); }
 .p-field.full { grid-column: 1 / -1; }
 .p-field input, .p-field select, .p-field textarea { padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.88rem; font-family: inherit; color: var(--text-primary); background: var(--bg-input); }
-.p-field textarea { min-height: 90px; resize: vertical; }
+.p-field textarea { min-height: 120px; line-height: 1.58; resize: vertical; }
+/* 備註放大檢視與網址膠囊 */
+.note-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: 6px; }
+.note-head h4 { margin-bottom: 0; }
+.note-actions { display: inline-flex; align-items: center; gap: 6px; }
+.note-action-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--radius-full); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-secondary); font-size: 0.74rem; font-weight: 600; font-family: inherit; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); }
+.note-action-btn:hover { background: var(--p-blue-bg); border-color: var(--accent-secondary); color: var(--p-blue-fg); }
+.note-action-expand { background: var(--p-blue-bg); border-color: transparent; color: var(--p-blue-fg); }
+.note-action-expand:hover { background: var(--accent-primary); color: var(--bg-card); }
+.note-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.note-links[hidden] { display: none; }
+.note-link-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 10px; border-radius: var(--radius-full); background: var(--bg-chip); border: 1px solid var(--border-color); color: var(--accent-primary); font-size: 0.75rem; font-weight: 600; text-decoration: none; transition: background-color var(--transition-fast), border-color var(--transition-fast); }
+.note-link-chip:hover { background: var(--p-blue-bg); border-color: var(--accent-secondary); color: var(--p-blue-fg); }
+.note-link-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-modal-card { width: min(780px, 92vw); max-width: 780px; height: min(84vh, 760px); max-height: 88vh; display: flex; flex-direction: column; gap: var(--space-md); overflow: hidden; padding: var(--space-lg); }
+.note-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+.note-modal-heading { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.note-modal-kicker { font-size: 0.74rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-primary); }
+.note-modal-title { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-modal-tools { display: inline-flex; align-items: center; gap: var(--space-sm); flex-shrink: 0; }
+.note-tool-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.8rem; }
+.note-modal-textarea { flex: 1; width: 100%; min-height: 260px; resize: none; padding: var(--space-md); border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 0.96rem; line-height: 1.72; }
+.note-modal-textarea:focus { outline: none; border-color: var(--accent-primary); background: var(--bg-card); }
+.note-modal-links { margin-top: 0; max-height: 68px; overflow-y: auto; flex-shrink: 0; }
+.note-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid var(--border-color); flex-shrink: 0; }
 .seg { display: flex; border: 1px solid var(--border-color); border-radius: var(--radius-full); overflow: hidden; }
 .seg button { flex: 1; border: none; background: var(--bg-card); padding: 6px 0; font-size: 0.82rem; cursor: pointer; display: inline-flex; gap: 6px; justify-content: center; align-items: center; color: var(--text-secondary); }
 .seg button + button { border-left: 1px solid var(--border-color); }
@@ -1493,7 +1517,7 @@ textarea:focus {
 .link-results { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow-y: auto; }
 .panel-foot { padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border-color); display: flex; gap: 8px; align-items: center; }
 .btn-danger-text { margin-left: auto; border: none; background: none; color: var(--danger); font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.task-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: #fff; padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.82rem; opacity: 0; transition: opacity var(--transition-fast); z-index: 60; }
+.task-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--bg-card); padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.82rem; opacity: 0; pointer-events: none; transition: opacity var(--transition-fast); z-index: 2600; }
 .task-toast.show { opacity: 1; }
 
 /* 異地備份失敗提醒 */
