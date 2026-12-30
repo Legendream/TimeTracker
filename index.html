@@ -1309,8 +1309,15 @@
                     </div>
                 </div>
                 <div class="p-section">
-                    <h4>備註</h4>
+                    <div class="note-head">
+                        <h4>備註</h4>
+                        <div class="note-actions">
+                            <button type="button" class="note-action-btn" id="tf-note-copy" title="複製備註全文"><i data-icon="copy" data-size="13"></i><span>複製</span></button>
+                            <button type="button" class="note-action-btn note-action-expand" id="tf-note-expand" title="放大檢視與編輯備註"><i data-icon="maximize-2" data-size="13"></i><span>放大</span></button>
+                        </div>
+                    </div>
                     <label class="p-field full"><textarea id="tf-note" placeholder="連結、資料夾路徑、子步驟…"></textarea></label>
+                    <div class="note-links" id="tf-note-links" hidden></div>
                 </div>
                 <div class="p-section" id="task-links-section">
                     <h4>相關卡片</h4>
@@ -1328,6 +1335,26 @@
             </div>
             <div class="panel-foot" id="task-panel-foot"></div>
         </aside>
+        <div class="modal-overlay" id="task-note-modal" aria-hidden="true">
+            <div class="modal-card note-modal-card" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+                <div class="note-modal-head">
+                    <div class="note-modal-heading">
+                        <span class="note-modal-kicker">備註檢視與編輯</span>
+                        <h3 class="note-modal-title" id="note-modal-title">任務備註</h3>
+                    </div>
+                    <div class="note-modal-tools">
+                        <button type="button" class="btn btn-secondary note-tool-btn" id="note-modal-copy" title="複製備註全文"><i data-icon="copy" data-size="14"></i><span>複製全文</span></button>
+                        <button type="button" class="btn-modal-close" id="note-modal-close" title="收合並儲存（Esc）">✕</button>
+                    </div>
+                </div>
+                <textarea class="note-modal-textarea" id="note-modal-textarea" placeholder="輸入備註、文案草稿、連結或資料夾路徑…"></textarea>
+                <div class="note-links note-modal-links" id="note-modal-links" hidden></div>
+                <div class="note-modal-foot">
+                    <span class="hint">修改會自動同步回卡片（按 Esc 或 ⌘Enter 收合）</span>
+                    <button type="button" class="btn btn-primary" id="note-modal-done">完成</button>
+                </div>
+            </div>
+        </div>
         <div class="task-toast" id="tasks-toast"></div>
 
     <script src="assets/js/db.js"></script>

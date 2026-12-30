@@ -435,6 +435,10 @@ app.views['tasks'] = {
 
     closePanel: () => {
         const v = app.views['tasks'];
+        if (document.getElementById('task-note-modal')?.classList.contains('active')) {
+            document.getElementById('task-note-modal').classList.remove('active');
+            document.getElementById('task-note-modal').setAttribute('aria-hidden', 'true');
+        }
         // 焦點留在面板裡的話，下次開新卡時 fillPanel 會以為「正在打字」而不清空標題
         if (document.getElementById('task-panel').contains(document.activeElement)) document.activeElement.blur();
         document.getElementById('task-panel').classList.remove('open');
@@ -492,6 +496,109 @@ app.views['tasks'] = {
     savePanel: () => {
         const v = app.views['tasks'];
         if (v.isNew) v.saveNew(); else v.saveExisting();
+    },
+
+    // ---- 備註：網址萃取、一鍵複製、放大檢視與編輯 ----
+    extractNoteUrls: (text) => {
+        if (!text) return [];
+        const raw = text.match(/https?:\/\/[^\s<>"'）)】]+/g) || [];
+        const seen = new Set();
+        const out = [];
+        for (const item of raw) {
+            const clean = item.replace(/[.,;:!?，。；：！？]+$/, '');
+            if (clean && !seen.has(clean)) {
+                seen.add(clean);
+                out.push(clean);
+            }
+        }
+        return out;
+    },
+
+    formatNoteUrlLabel: (urlStr) => {
+        try {
+            const u = new URL(urlStr);
+            const pathDec = decodeURIComponent(u.pathname || '');
+            const base = pathDec.split('/').filter(Boolean).pop() || '';
+            if (/\.(png|jpe?g|webp|gif|svg)$/i.test(base)) {
+                return { icon: 'image', label: `開啟圖片：${base}` };
+            }
+            const shortPath = pathDec && pathDec !== '/' ? pathDec.slice(0, 22) + (pathDec.length > 22 ? '…' : '') : '';
+            return { icon: 'external-link', label: `${u.hostname}${shortPath}` };
+        } catch {
+            return { icon: 'external-link', label: urlStr.slice(0, 32) };
+        }
+    },
+
+    renderNoteLinks: (text) => {
+        const v = app.views['tasks'];
+        const urls = v.extractNoteUrls(text);
+        const html = urls.map(url => {
+            const { icon, label } = v.formatNoteUrlLabel(url);
+            return `<a class="note-link-chip" href="${Utils.escapeHtml(url)}" target="_blank" rel="noopener" title="${Utils.escapeHtml(url)}">${Icons.render(icon, { size: 12 })}<span>${Utils.escapeHtml(label)}</span></a>`;
+        }).join('');
+        for (const id of ['tf-note-links', 'note-modal-links']) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            el.innerHTML = html;
+            el.hidden = urls.length === 0;
+        }
+    },
+
+    copyNote: async (sourceId = 'tf-note') => {
+        const v = app.views['tasks'];
+        const el = document.getElementById(sourceId);
+        const text = (el ? el.value : (v.draft?.note || '')).trim();
+        if (!text) { v.toast('備註目前是空的'); return; }
+        try {
+            await navigator.clipboard.writeText(text);
+            v.toast('已複製備註全文');
+        } catch {
+            const tmp = document.createElement('textarea');
+            tmp.value = text;
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand('copy');
+            tmp.remove();
+            v.toast('已複製備註全文');
+        }
+    },
+
+    openNoteModal: () => {
+        const v = app.views['tasks'];
+        if (!v.draft) return;
+        const modal = document.getElementById('task-note-modal');
+        const modalTa = document.getElementById('note-modal-textarea');
+        const panelTa = document.getElementById('tf-note');
+        const titleEl = document.getElementById('note-modal-title');
+        if (!modal || !modalTa || !panelTa) return;
+        const val = panelTa.value;
+        const titleTxt = (document.getElementById('tf-title')?.value || '').trim() || v.draft.title || '新任務';
+        if (titleEl) titleEl.textContent = titleTxt;
+        modalTa.value = val;
+        v.renderNoteLinks(val);
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        setTimeout(() => {
+            modalTa.focus();
+            modalTa.setSelectionRange(0, 0);
+            modalTa.scrollTop = 0;
+        }, 60);
+    },
+
+    closeNoteModal: async () => {
+        const v = app.views['tasks'];
+        const modal = document.getElementById('task-note-modal');
+        const modalTa = document.getElementById('note-modal-textarea');
+        const panelTa = document.getElementById('tf-note');
+        if (!modal || !modal.classList.contains('active')) return;
+        const val = modalTa ? modalTa.value : '';
+        if (panelTa) panelTa.value = val;
+        v.renderNoteLinks(val);
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+        if (v.draft && val !== (v.draft.note || '')) {
+            await v.commit('note', val);
+        }
     },
 
     // ---- 待辦清單（Checklist）：單一清單，陣列順序即顯示順序 ----
@@ -699,6 +806,11 @@ app.views['tasks'] = {
         setVal('tf-due', t.dueDate || '');
         $('tf-project').value = t.projectId != null ? String(t.projectId) : '';
         setVal('tf-note', t.note || '');
+        const noteModal = $('task-note-modal');
+        if (noteModal?.classList.contains('active') && document.activeElement !== $('note-modal-textarea')) {
+            $('note-modal-textarea').value = t.note || '';
+        }
+        v.renderNoteLinks(t.note || '');
         document.querySelectorAll('#tf-area button').forEach(b => b.classList.toggle('on', b.dataset.v === t.area));
         const p = v.proj(t.projectId);
         $('tf-area-hint').textContent = p ? `依專案類別自動帶入「${TaskRules.AREAS[TaskRules.areaFromProject(p)].name}」，可手動改` : '沒掛專案，請自己選';
@@ -823,7 +935,14 @@ app.views['tasks'] = {
         $('task-panel-close').addEventListener('click', v.closePanel);
         $('task-panel-backdrop').addEventListener('click', v.closePanel);
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && $('task-panel').classList.contains('open') && !e.target.classList?.contains('quick-add')) v.closePanel();
+            if (e.key !== 'Escape') return;
+            if ($('task-note-modal')?.classList.contains('active')) {
+                e.preventDefault();
+                e.stopPropagation();
+                v.closeNoteModal();
+                return;
+            }
+            if ($('task-panel').classList.contains('open') && !e.target.classList?.contains('quick-add')) v.closePanel();
         });
         // 標題欄 Enter：存檔並關閉（不換行）
         $('tf-title').addEventListener('keydown', (e) => {
@@ -863,7 +982,27 @@ app.views['tasks'] = {
         $('tf-column').addEventListener('change', (e) => v.commit('column', e.target.value));
         $('tf-start').addEventListener('change', (e) => v.commit('startDate', e.target.value));
         $('tf-due').addEventListener('change', (e) => v.commit('dueDate', e.target.value));
+        $('tf-note').addEventListener('input', (e) => v.renderNoteLinks(e.target.value));
         $('tf-note').addEventListener('change', (e) => v.commit('note', e.target.value));
+        $('tf-note-expand').addEventListener('click', () => v.openNoteModal());
+        $('tf-note-copy').addEventListener('click', () => v.copyNote('tf-note'));
+        $('note-modal-close').addEventListener('click', () => v.closeNoteModal());
+        $('note-modal-done').addEventListener('click', () => v.closeNoteModal());
+        $('note-modal-copy').addEventListener('click', () => v.copyNote('note-modal-textarea'));
+        $('task-note-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'task-note-modal') v.closeNoteModal();
+        });
+        $('note-modal-textarea').addEventListener('input', (e) => {
+            const val = e.target.value;
+            $('tf-note').value = val;
+            v.renderNoteLinks(val);
+        });
+        $('note-modal-textarea').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !v.isImeEnter(e)) {
+                e.preventDefault();
+                v.closeNoteModal();
+            }
+        });
 
         // 待辦清單（Checklist）
         $('tf-cl-add').addEventListener('click', () => v.addChecklistItem(true));
